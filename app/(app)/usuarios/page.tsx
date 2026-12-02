@@ -4,6 +4,7 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 import { fechaHora } from '@/lib/format';
 import { errorTexto, volver } from '@/lib/acciones';
 import { Flash, PageHead } from '@/components/ui';
+import { generarClave, leerUnaVez, mostrarUnaVez } from '@/lib/clave';
 
 const rolesDe = (form: FormData) => ROLES.map((r) => r.id).filter((r) => form.get(`rol_${r}`) === 'on');
 
@@ -16,20 +17,35 @@ async function guardar(form: FormData) {
   volver('/usuarios', { ok: 'Permisos actualizados.' });
 }
 
-async function invitar(form: FormData) {
+async function crear(form: FormData) {
   'use server';
   await requireRol('admin');
   const email = String(form.get('email') || '').trim().toLowerCase();
   const nombre = String(form.get('nombre') || '').trim();
   const roles = rolesDe(form);
   if (!email.includes('@') || roles.length === 0) volver('/usuarios', { error: 'Poné el mail y al menos un rol.' });
-  const { data, error } = await supabaseAdmin().auth.admin.inviteUserByEmail(email, { data: { nombre }, redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/auth/callback` });
-  if (error || !data.user) volver('/usuarios', { error: 'No se pudo invitar: ' + errorTexto(error) });
-  const sb = await supabaseServer();
+  const clave = generarClave();
+  const { data, error } = await supabaseAdmin().auth.admin.createUser({ email, password: clave, email_confirm: true, user_metadata: { nombre } });
+  if (error || !data.user) volver('/usuarios', { error: 'No se pudo crear: ' + errorTexto(error) });
   if (nombre) await supabaseAdmin().from('profiles').update({ nombre }).eq('id', data.user!.id);
+  const sb = await supabaseServer();
   const { error: e2 } = await sb.rpc('asignar_roles', { p_usuario: data.user!.id, p_roles: roles, p_activo: true });
   if (e2) volver('/usuarios', { error: errorTexto(e2) });
-  volver('/usuarios', { ok: `Invitación enviada a ${email}.` });
+  await mostrarUnaVez(`${email} · contraseña temporal: ${clave}`);
+  volver('/usuarios', { ok: `Usuario ${email} creado.` });
+}
+
+async function reiniciar(form: FormData) {
+  'use server';
+  await requireRol('admin');
+  const id = String(form.get('id'));
+  const email = String(form.get('email'));
+  const clave = generarClave();
+  const { error } = await supabaseAdmin().auth.admin.updateUserById(id, { password: clave });
+  if (error) volver('/usuarios', { error: errorTexto(error) });
+  await (await supabaseServer()).rpc('auditar', { p_accion: 'reinició contraseña', p_entidad: 'usuario', p_entidad_id: email, p_detalle: {} });
+  await mostrarUnaVez(`${email} · contraseña temporal nueva: ${clave}`);
+  volver('/usuarios', { ok: 'Contraseña reiniciada.' });
 }
 
 type U = { id: string; email: string; nombre: string | null; roles: Rol[]; activo: boolean; creado_en: string };
@@ -46,6 +62,7 @@ const PERMISOS: [string, string][] = [
 export default async function Usuarios({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const yo = await requireRol('admin');
   const q = await searchParams;
+  const clave = await leerUnaVez();
   const sb = await supabaseServer();
   const { data } = await sb.from('profiles').select('*').order('creado_en');
   const usuarios = (data ?? []) as U[];
@@ -61,8 +78,9 @@ export default async function Usuarios({ searchParams }: { searchParams: Promise
   );
   return (
     <>
-      <PageHead eyebrow="Gestión · solo administrador" title="Usuarios y permisos" sub="Entran con su mail, sin contraseña. Los team leaders no necesitan usuario: usan el bot." />
+      <PageHead eyebrow="Gestión · solo administrador" title="Usuarios y permisos" sub="Entran con mail y contraseña. Vos les creás el usuario y les pasás la contraseña temporal. Los team leaders no necesitan usuario: usan el bot." />
       <Flash ok={q.ok} error={q.error} />
+      {clave && q.ok && <div className="et-alert et-alert--warn"><div><div className="et-alert__title">Pasale estos datos por un canal privado (se muestran solo ahora)</div><div className="et-alert__body et-code" style={{ fontSize: 15 }}>{clave}</div><div className="small" style={{ marginTop: 4 }}>En su primer ingreso conviene que la cambie desde “Mi contraseña”.</div></div></div>}
       <div className="row">
         <div className="grow stack">
           {usuarios.map((u) => (
@@ -73,17 +91,17 @@ export default async function Usuarios({ searchParams }: { searchParams: Promise
                 <label className="inline small" style={{ gap: 4 }}><input type="checkbox" name="activo" defaultChecked={u.activo} disabled={u.id === yo.id} />Activo{u.id === yo.id ? <input type="hidden" name="activo" value="on" /> : null}</label>
               </div>
               {checks(u)}
-              <div><button className="et-btn et-btn--secondary et-btn--sm" type="submit">Guardar</button></div>
+              <div className="inline"><button className="et-btn et-btn--secondary et-btn--sm" type="submit">Guardar</button>{u.id !== yo.id && <button className="et-btn et-btn--ghost et-btn--sm" type="submit" formAction={reiniciar} name="email" value={u.email}>Reiniciar contraseña</button>}</div>
             </form>
           ))}
         </div>
         <aside className="side stack">
-          <form action={invitar} className="et-card stack" style={{ gap: 12 }}>
-            <div className="et-eyebrow">Invitar usuario</div>
+          <form action={crear} className="et-card stack" style={{ gap: 12 }}>
+            <div className="et-eyebrow">Crear usuario</div>
             <label className="et-field"><span className="et-field__label">Nombre</span><input className="et-input" name="nombre" /></label>
             <label className="et-field"><span className="et-field__label">Mail</span><input className="et-input" name="email" type="email" required /></label>
             {checks()}
-            <button className="et-btn et-btn--primary" type="submit">Mandar invitación</button>
+            <button className="et-btn et-btn--primary" type="submit">Crear usuario</button>
           </form>
           <div className="et-card stack" style={{ gap: 8 }}>
             <div className="et-eyebrow" style={{ color: 'var(--ink-muted)' }}>Qué puede hacer cada rol</div>

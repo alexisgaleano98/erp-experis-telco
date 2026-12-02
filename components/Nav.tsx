@@ -47,7 +47,7 @@ export default function Nav({ nombre, rol, pendientes, renovaciones, esAdmin }: 
         </div>
       ))}
       <div className="et-nav__foot">
-        <span>{nombre} · {rol}</span>
+        <span>{nombre} · {rol}<br /><Link href="/cuenta">Mi contraseña</Link></span>
         <form action="/auth/salir" method="post"><button type="submit" style={{ all: 'unset', cursor: 'pointer', textDecoration: 'underline' }}>Salir</button></form>
       </div>
     </nav>
