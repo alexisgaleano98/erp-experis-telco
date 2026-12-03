@@ -28,7 +28,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
           padding: 32,
         }}
       >
-        <img src="/logo-manpower-it.svg" alt="Manpower IT" style={{ width: 'min(380px, 70%)', height: 'auto', display: 'block' }} />
+        <img src="/logo-experis.svg" alt="Experis ManpowerGroup" style={{ width: 'min(380px, 70%)', height: 'auto', display: 'block' }} />
         <div
           style={{
             color: 'rgba(255,255,255,0.88)',
