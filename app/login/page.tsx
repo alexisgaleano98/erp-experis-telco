@@ -17,24 +17,22 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
   return (
     <div style={{ minHeight: '100vh', display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', background: 'var(--surface-page)' }}>
       <div
-        aria-hidden
         style={{
-          backgroundColor: '#3f6fc0',
-          backgroundImage: "url('/login-manpower-it.jpg'), linear-gradient(160deg, #5a4fc8 0%, #3f6fc0 45%, #2f8ac4 100%)",
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
-          position: 'relative',
+          backgroundColor: '#4a62c0',
+          backgroundImage: 'linear-gradient(170deg, #4a4aa8 0%, #5a58c4 18%, #4d6dc8 45%, #3a80c2 75%, #3387c5 100%)',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 22,
+          padding: 32,
         }}
       >
+        <img src="/logo-manpower-it.svg" alt="Manpower IT" style={{ width: 'min(380px, 70%)', height: 'auto', display: 'block' }} />
         <div
           style={{
-            position: 'absolute',
-            left: 0,
-            right: 0,
-            top: '58%',
-            textAlign: 'center',
             color: 'rgba(255,255,255,0.88)',
-            fontSize: 13,
+            fontSize: 14,
             fontWeight: 500,
             letterSpacing: '0.28em',
             textTransform: 'uppercase',
