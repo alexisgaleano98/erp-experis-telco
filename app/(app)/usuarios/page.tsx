@@ -5,6 +5,8 @@ import { fechaHora } from '@/lib/format';
 import { errorTexto, volver } from '@/lib/acciones';
 import { Flash, PageHead } from '@/components/ui';
 import { generarClave, leerUnaVez, mostrarUnaVez } from '@/lib/clave';
+import { EnviarClaveMail } from '@/components/EnviarClaveMail';
+import { headers } from 'next/headers';
 
 const rolesDe = (form: FormData) => ROLES.map((r) => r.id).filter((r) => form.get(`rol_${r}`) === 'on');
 
@@ -31,7 +33,7 @@ async function crear(form: FormData) {
   const sb = await supabaseServer();
   const { error: e2 } = await sb.rpc('asignar_roles', { p_usuario: data.user!.id, p_roles: roles, p_activo: true });
   if (e2) volver('/usuarios', { error: errorTexto(e2) });
-  await mostrarUnaVez(`${email} · contraseña temporal: ${clave}`);
+  await mostrarUnaVez({ email, clave, nombre: nombre || undefined });
   volver('/usuarios', { ok: `Usuario ${email} creado.` });
 }
 
@@ -44,7 +46,7 @@ async function reiniciar(form: FormData) {
   const { error } = await supabaseAdmin().auth.admin.updateUserById(id, { password: clave });
   if (error) volver('/usuarios', { error: errorTexto(error) });
   await (await supabaseServer()).rpc('auditar', { p_accion: 'reinició contraseña', p_entidad: 'usuario', p_entidad_id: email, p_detalle: {} });
-  await mostrarUnaVez(`${email} · contraseña temporal nueva: ${clave}`);
+  await mostrarUnaVez({ email, clave, nombre: String(form.get('nombre') || '') || undefined, reinicio: true });
   volver('/usuarios', { ok: 'Contraseña reiniciada.' });
 }
 
@@ -63,6 +65,8 @@ export default async function Usuarios({ searchParams }: { searchParams: Promise
   const yo = await requireRol('admin');
   const q = await searchParams;
   const clave = await leerUnaVez();
+  const h = await headers();
+  const urlLogin = `https://${h.get('x-forwarded-host') ?? h.get('host')}/login`;
   const sb = await supabaseServer();
   const { data } = await sb.from('profiles').select('*').order('creado_en');
   const usuarios = (data ?? []) as U[];
@@ -80,12 +84,13 @@ export default async function Usuarios({ searchParams }: { searchParams: Promise
     <>
       <PageHead eyebrow="Gestión · solo administrador" title="Usuarios y permisos" sub="Entran con mail y contraseña. Vos les creás el usuario y les pasás la contraseña temporal. Los team leaders no necesitan usuario: usan el bot." />
       <Flash ok={q.ok} error={q.error} />
-      {clave && q.ok && <div className="et-alert et-alert--warn"><div><div className="et-alert__title">Pasale estos datos por un canal privado (se muestran solo ahora)</div><div className="et-alert__body et-code" style={{ fontSize: 15 }}>{clave}</div><div className="small" style={{ marginTop: 4 }}>En su primer ingreso conviene que la cambie desde “Mi contraseña”.</div></div></div>}
+      {clave && q.ok && <div className="et-alert et-alert--warn"><div><div className="et-alert__title">Pasale estos datos por un canal privado (se muestran solo ahora)</div><div className="et-alert__body et-code" style={{ fontSize: 15 }}>{clave.email} · contraseña temporal{clave.reinicio ? ' nueva' : ''}: {clave.clave}</div><div className="small" style={{ marginTop: 4 }}>En su primer ingreso conviene que la cambie desde “Mi contraseña”.</div><EnviarClaveMail datos={clave} urlLogin={urlLogin} /></div></div>}
       <div className="row">
         <div className="grow stack">
           {usuarios.map((u) => (
             <form key={u.id} action={guardar} className="et-card stack" style={{ gap: 10, padding: 16, opacity: u.activo ? 1 : 0.6 }}>
               <input type="hidden" name="id" value={u.id} />
+              <input type="hidden" name="nombre" value={u.nombre ?? ''} />
               <div className="inline" style={{ justifyContent: 'space-between' }}>
                 <div><b>{u.nombre ?? u.email}</b> <span className="muted small">{u.email} · desde {fechaHora(u.creado_en)}</span></div>
                 <label className="inline small" style={{ gap: 4 }}><input type="checkbox" name="activo" defaultChecked={u.activo} disabled={u.id === yo.id} />Activo{u.id === yo.id ? <input type="hidden" name="activo" value="on" /> : null}</label>

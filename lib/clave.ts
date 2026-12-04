@@ -12,10 +12,18 @@ export function generarClave() {
 }
 
 /** Guarda una contraseña temporal para mostrarla una sola vez (cookie privada de 2 minutos, nunca en la URL). */
-export async function mostrarUnaVez(texto: string) {
-  (await cookies()).set('clave_temporal', texto, { httpOnly: true, secure: true, sameSite: 'strict', maxAge: 120, path: '/usuarios' });
+export type ClaveTemporal = { email: string; clave: string; nombre?: string; reinicio?: boolean };
+
+export async function mostrarUnaVez(datos: ClaveTemporal) {
+  (await cookies()).set('clave_temporal', JSON.stringify(datos), { httpOnly: true, secure: true, sameSite: 'strict', maxAge: 120, path: '/usuarios' });
 }
 
-export async function leerUnaVez() {
-  return (await cookies()).get('clave_temporal')?.value ?? null;
+export async function leerUnaVez(): Promise<ClaveTemporal | null> {
+  const v = (await cookies()).get('clave_temporal')?.value;
+  if (!v) return null;
+  try {
+    return JSON.parse(v) as ClaveTemporal;
+  } catch {
+    return null;
+  }
 }
