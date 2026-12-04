@@ -197,7 +197,7 @@ textarea.et-input { height: auto; padding: 8px 12px; min-height: 72px; resize: v
 .et-bell__btn:focus-visible { outline: 2px solid var(--brand-lavender); outline-offset: 2px; }
 .et-bell__btn svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .et-bell__count { position: absolute; top: 1px; right: 0; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 999px; background: #e5484d; color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; font-variant-numeric: tabular-nums; }
-.et-bell__panel { position: absolute; top: 38px; left: -8px; z-index: 50; width: 340px; max-height: 70vh; overflow-y: auto; background: #fff; color: #1a1a2e; border-radius: 10px; box-shadow: 0 12px 32px rgba(0,0,0,.22); font-weight: 400; }
+.et-bell__panel { position: fixed; z-index: 1000; width: 360px; max-height: 70vh; overflow-y: auto; background: #fff; color: #1a1a2e; border-radius: 10px; box-shadow: 0 12px 32px rgba(0,0,0,.22); font-weight: 400; }
 .et-bell__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px; border-bottom: 1px solid #ececf3; font-size: 14px; position: sticky; top: 0; background: #fff; }
 .et-bell__list { list-style: none; margin: 0; padding: 0; }
 .et-bell__item { display: flex; gap: 10px; padding: 12px 14px; border-bottom: 1px solid #f2f2f7; }
@@ -210,4 +210,3 @@ a.et-bell__title:hover { text-decoration: underline; }
 .et-bell__link { all: unset; cursor: pointer; font-size: 12px; font-weight: 600; color: #4b4fd6; }
 .et-bell__link:hover { text-decoration: underline; }
 .et-bell__empty { padding: 28px 14px; text-align: center; font-size: 13px; color: #8a8aa0; }
-@media (max-width: 900px) { .et-bell__panel { position: fixed; top: 56px; left: 8px; right: 8px; width: auto; } }
