@@ -37,6 +37,17 @@ export function CargarDocumentoForm({ pid, tipos, action }: { pid: string; tipos
     if (ocupado) return;
     setAviso(null);
     const form = new FormData(e.currentTarget);
+    const vence = String(form.get('vence') || '').trim();
+    if (!vence) {
+      setAviso('Falta la fecha de vencimiento. Sin esa fecha no se puede guardar el documento.');
+      (e.currentTarget.elements.namedItem('vence') as HTMLInputElement | null)?.focus();
+      return;
+    }
+    const emitido = String(form.get('emitido') || '').trim();
+    if (emitido && emitido > vence) {
+      setAviso('La fecha de vencimiento no puede ser anterior a la de emisión.');
+      return;
+    }
     const original = form.get('archivo') as File | null;
     form.delete('archivo');
     if (original && original.size > 0) {
@@ -72,14 +83,14 @@ export function CargarDocumentoForm({ pid, tipos, action }: { pid: string; tipos
   }
 
   return (
-    <form onSubmit={enviar} className="et-card stack" style={{ gap: 12 }}>
+    <form onSubmit={enviar} noValidate className="et-card stack" style={{ gap: 12 }}>
       <input type="hidden" name="pid" value={pid} />
       <div className="et-eyebrow">Cargar documento</div>
       {aviso && <div className="flash flash--error">{aviso}</div>}
       <label className="et-field"><span className="et-field__label">Tipo</span><select className="et-select" name="tipo">{tipos.map((t) => <option key={t.id} value={t.id}>{t.nombre}</option>)}</select></label>
       <div className="inline">
         <label className="et-field" style={{ flex: 1 }}><span className="et-field__label">Emisión</span><input className="et-input" type="date" name="emitido" /></label>
-        <label className="et-field" style={{ flex: 1 }}><span className="et-field__label">Vence</span><input className="et-input" type="date" name="vence" /></label>
+        <label className="et-field" style={{ flex: 1 }}><span className="et-field__label">Vence *</span><input className="et-input" type="date" name="vence" required onChange={() => setAviso(null)} /></label>
       </div>
       <label className="et-field"><span className="et-field__label">Archivo (foto o PDF)</span><input type="file" name="archivo" accept="image/*,application/pdf" /><span className="et-field__help">Las fotos se achican solas. PDF hasta {MAX_MB} MB.</span></label>
       <label className="et-field"><span className="et-field__label">Observación</span><input className="et-input" name="obs" /></label>

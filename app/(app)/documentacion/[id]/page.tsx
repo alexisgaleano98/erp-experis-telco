@@ -14,6 +14,7 @@ async function validar(form: FormData) {
   'use server';
   const doc = Number(form.get('doc'));
   const pid = String(form.get('pid'));
+  if (!fechaONull(form.get('vence'))) volver(`/documentacion/${pid}`, { error: 'Falta la fecha de vencimiento: no se validó.' });
   const sb = await supabaseServer();
   const { error } = await sb.rpc('validar_documento', { p_doc: doc, p_emitido: fechaONull(form.get('emitido')), p_vence: fechaONull(form.get('vence')), p_observacion: String(form.get('obs') || '') || null });
   if (error) volver(`/documentacion/${pid}`, { error: errorTexto(error) });
@@ -37,11 +38,13 @@ async function cargar(form: FormData) {
   'use server';
   const pid = String(form.get('pid'));
   const tipo = Number(form.get('tipo'));
+  const vence = fechaONull(form.get('vence'));
+  if (!vence) volver(`/documentacion/${pid}`, { error: 'Falta la fecha de vencimiento: el documento no se guardó.' });
   const sb = await supabaseServer();
   // El archivo ya lo subió el navegador directo a Supabase; acá solo llega su ubicación.
   const recibido = String(form.get('archivo_path') || '').trim();
   const path = recibido && recibido.startsWith(`${pid}/`) && !recibido.includes('..') ? recibido : null;
-  const { error } = await sb.rpc('cargar_documento', { p_personal: pid, p_tipo: tipo, p_emitido: fechaONull(form.get('emitido')), p_vence: fechaONull(form.get('vence')), p_archivo: path, p_observacion: String(form.get('obs') || '') || null });
+  const { error } = await sb.rpc('cargar_documento', { p_personal: pid, p_tipo: tipo, p_emitido: fechaONull(form.get('emitido')), p_vence: vence, p_archivo: path, p_observacion: String(form.get('obs') || '') || null });
   if (error) volver(`/documentacion/${pid}`, { error: errorTexto(error) });
   volver(`/documentacion/${pid}`, { ok: 'Documento cargado.' });
 }
