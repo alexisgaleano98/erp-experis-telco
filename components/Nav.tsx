@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { Campana, type Notificacion } from './Campana';
 
 type Item = { href: string; label: string; icon: React.ReactNode; count?: number };
 type Seccion = { titulo: string; items: Item[] };
@@ -16,7 +17,7 @@ const I = {
   list: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" /></svg>,
 };
 
-export default function Nav({ nombre, rol, pendientes, renovaciones, esAdmin, puedeConfigurar }: { nombre: string; rol: string; pendientes: number; renovaciones: number; esAdmin: boolean; puedeConfigurar: boolean }) {
+export default function Nav({ nombre, rol, pendientes, renovaciones, esAdmin, puedeConfigurar, notificaciones }: { nombre: string; rol: string; pendientes: number; renovaciones: number; esAdmin: boolean; puedeConfigurar: boolean; notificaciones: Notificacion[] }) {
   const path = usePathname();
   const secciones: Seccion[] = [
     { titulo: 'Depósito', items: [
@@ -36,7 +37,7 @@ export default function Nav({ nombre, rol, pendientes, renovaciones, esAdmin, pu
   ];
   return (
     <nav className="et-nav">
-      <div className="et-nav__brand"><img src="/experis-x-white.png" alt="" width={24} height={24} />Experis Telco</div>
+      <div className="et-nav__brand"><img src="/experis-x-white.png" alt="" width={24} height={24} />Experis Telco<Campana items={notificaciones} /></div>
       {secciones.map((s) => (
         <div key={s.titulo} style={{ display: 'contents' }}>
           <div className="et-nav__section">{s.titulo}</div>
