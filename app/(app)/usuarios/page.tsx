@@ -40,8 +40,12 @@ async function crear(form: FormData) {
 async function reiniciar(form: FormData) {
   'use server';
   await requireRol('admin');
-  const id = String(form.get('id'));
-  const email = String(form.get('email'));
+  const id = String(form.get('id') || '');
+  if (!id) volver('/usuarios', { error: 'No se encontró el usuario.' });
+  // El mail se toma de la base (no del botón), así nunca llega vacío.
+  const { data: u, error: eU } = await supabaseAdmin().auth.admin.getUserById(id);
+  const email = u?.user?.email;
+  if (eU || !email) volver('/usuarios', { error: 'No se encontró el mail de ese usuario.' });
   const clave = generarClave();
   const { error } = await supabaseAdmin().auth.admin.updateUserById(id, { password: clave });
   if (error) volver('/usuarios', { error: errorTexto(error) });
@@ -96,7 +100,7 @@ export default async function Usuarios({ searchParams }: { searchParams: Promise
                 <label className="inline small" style={{ gap: 4 }}><input type="checkbox" name="activo" defaultChecked={u.activo} disabled={u.id === yo.id} />Activo{u.id === yo.id ? <input type="hidden" name="activo" value="on" /> : null}</label>
               </div>
               {checks(u)}
-              <div className="inline"><button className="et-btn et-btn--secondary et-btn--sm" type="submit">Guardar</button>{u.id !== yo.id && <button className="et-btn et-btn--ghost et-btn--sm" type="submit" formAction={reiniciar} name="email" value={u.email}>Reiniciar contraseña</button>}</div>
+              <div className="inline"><button className="et-btn et-btn--secondary et-btn--sm" type="submit">Guardar</button>{u.id !== yo.id && <button className="et-btn et-btn--ghost et-btn--sm" type="submit" formAction={reiniciar}>Reiniciar contraseña</button>}</div>
             </form>
           ))}
         </div>
