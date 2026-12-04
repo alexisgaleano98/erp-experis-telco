@@ -6,6 +6,7 @@ import { CONDICION_DOC, diasTexto, fecha, fechaHora } from '@/lib/format';
 import { errorTexto, volver } from '@/lib/acciones';
 import { notificarDocumento } from '@/lib/notify';
 import { Badge, Flash } from '@/components/ui';
+import { CargarDocumentoForm } from '@/components/CargarDocumentoForm';
 
 const fechaONull = (v: FormDataEntryValue | null) => (v && String(v).trim() ? String(v) : null);
 
@@ -36,15 +37,10 @@ async function cargar(form: FormData) {
   'use server';
   const pid = String(form.get('pid'));
   const tipo = Number(form.get('tipo'));
-  const archivo = form.get('archivo') as File | null;
   const sb = await supabaseServer();
-  let path: string | null = null;
-  if (archivo && archivo.size > 0) {
-    const ext = (archivo.name.split('.').pop() || 'pdf').toLowerCase().replace(/[^a-z0-9]/g, '');
-    path = `${pid}/${tipo}-${Date.now()}.${ext}`;
-    const { error: e1 } = await sb.storage.from('documentos').upload(path, archivo, { contentType: archivo.type || undefined });
-    if (e1) volver(`/documentacion/${pid}`, { error: 'No se pudo subir el archivo: ' + errorTexto(e1) });
-  }
+  // El archivo ya lo subió el navegador directo a Supabase; acá solo llega su ubicación.
+  const recibido = String(form.get('archivo_path') || '').trim();
+  const path = recibido && recibido.startsWith(`${pid}/`) && !recibido.includes('..') ? recibido : null;
   const { error } = await sb.rpc('cargar_documento', { p_personal: pid, p_tipo: tipo, p_emitido: fechaONull(form.get('emitido')), p_vence: fechaONull(form.get('vence')), p_archivo: path, p_observacion: String(form.get('obs') || '') || null });
   if (error) volver(`/documentacion/${pid}`, { error: errorTexto(error) });
   volver(`/documentacion/${pid}`, { ok: 'Documento cargado.' });
@@ -163,18 +159,7 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
           })}
 
           {tiposCargables.length > 0 && (
-            <form action={cargar} className="et-card stack" style={{ gap: 12 }}>
-              <input type="hidden" name="pid" value={id} />
-              <div className="et-eyebrow">Cargar documento</div>
-              <label className="et-field"><span className="et-field__label">Tipo</span><select className="et-select" name="tipo">{tiposCargables.map((e) => <option key={e.tipo_id} value={e.tipo_id}>{e.tipo}</option>)}</select></label>
-              <div className="inline">
-                <label className="et-field" style={{ flex: 1 }}><span className="et-field__label">Emisión</span><input className="et-input" type="date" name="emitido" /></label>
-                <label className="et-field" style={{ flex: 1 }}><span className="et-field__label">Vence</span><input className="et-input" type="date" name="vence" /></label>
-              </div>
-              <label className="et-field"><span className="et-field__label">Archivo (foto o PDF)</span><input type="file" name="archivo" accept="image/*,application/pdf" /></label>
-              <label className="et-field"><span className="et-field__label">Observación</span><input className="et-input" name="obs" /></label>
-              <button className="et-btn et-btn--secondary" type="submit">Guardar documento</button>
-            </form>
+            <CargarDocumentoForm pid={id} tipos={tiposCargables.map((e) => ({ id: e.tipo_id, nombre: e.tipo }))} action={cargar} />
           )}
         </aside>
       </div>
