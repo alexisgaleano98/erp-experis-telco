@@ -8,7 +8,7 @@ const CARGOS = ['T. Leader', 'Torrista', 'Installer', 'Chofer', 'Otro'];
 
 async function guardarTipo(form: FormData) {
   'use server';
-  await requireRol('admin');
+  await requireRol('admin', 'administracion');
   const id = form.get('id') ? Number(form.get('id')) : null;
   const cargos = CARGOS.filter((c) => form.get(`cargo_${c}`) === 'on');
   const datos = {
@@ -29,7 +29,7 @@ async function guardarTipo(form: FormData) {
 
 async function guardarCuadrilla(form: FormData) {
   'use server';
-  await requireRol('admin');
+  await requireRol('admin', 'administracion');
   const id = form.get('id') ? Number(form.get('id')) : null;
   const sb = await supabaseServer();
   const nombre = String(form.get('nombre') || '').trim();
@@ -41,7 +41,7 @@ async function guardarCuadrilla(form: FormData) {
 type T = { id: number; nombre: string; aplica_a_cargos: string[] | null; vigencia_meses: number | null; avisos_dias: number[]; rol_validador: string; bloquea: boolean; activo: boolean };
 
 export default async function Configuracion({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
-  await requireRol('admin');
+  await requireRol('admin', 'administracion');
   const q = await searchParams;
   const sb = await supabaseServer();
   const [{ data: tipos }, { data: cuadrillas }] = await Promise.all([
@@ -69,7 +69,7 @@ export default async function Configuracion({ searchParams }: { searchParams: Pr
   );
   return (
     <>
-      <PageHead eyebrow="Gestión · solo administrador" title="Configuración" />
+      <PageHead eyebrow="Personal · documentación" title="Configuración" sub="Tipos de documento (licencias, aptos, capacitaciones), sus vencimientos y avisos, y las cuadrillas." />
       <Flash ok={q.ok} error={q.error} />
       <h2 style={{ fontSize: 16, fontWeight: 600 }}>Tipos de documento y avisos</h2>
       <div className="stack" style={{ gap: 12 }}>{((tipos ?? []) as T[]).map((t) => formTipo(t))}{formTipo()}</div>

@@ -16,7 +16,7 @@ const I = {
   list: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" /></svg>,
 };
 
-export default function Nav({ nombre, rol, pendientes, renovaciones, esAdmin }: { nombre: string; rol: string; pendientes: number; renovaciones: number; esAdmin: boolean }) {
+export default function Nav({ nombre, rol, pendientes, renovaciones, esAdmin, puedeConfigurar }: { nombre: string; rol: string; pendientes: number; renovaciones: number; esAdmin: boolean; puedeConfigurar: boolean }) {
   const path = usePathname();
   const secciones: Seccion[] = [
     { titulo: 'Depósito', items: [
@@ -27,10 +27,11 @@ export default function Nav({ nombre, rol, pendientes, renovaciones, esAdmin }: 
     { titulo: 'Personal', items: [
       { href: '/documentacion', label: 'Documentación', icon: I.file, count: renovaciones },
       { href: '/personal', label: 'Personal y cuadrillas', icon: I.users },
+      ...(puedeConfigurar ? [{ href: '/configuracion', label: 'Configuración', icon: I.gear }] : []),
     ] },
     { titulo: 'Gestión', items: [
       { href: '/actividad', label: 'Registro de actividad', icon: I.list },
-      ...(esAdmin ? [{ href: '/usuarios', label: 'Usuarios y permisos', icon: I.key }, { href: '/configuracion', label: 'Configuración', icon: I.gear }] : []),
+      ...(esAdmin ? [{ href: '/usuarios', label: 'Usuarios y permisos', icon: I.key }] : []),
     ] },
   ];
   return (
