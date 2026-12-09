@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState, useTransition } from 'react';
+import { createPortal } from 'react-dom';
 import { marcarLeida, marcarTodasLeidas } from '@/lib/notificaciones';
 
 export type Notificacion = { id: number; tipo: string; titulo: string; detalle: string | null; link: string | null; creada_en: string; leida_en: string | null };
@@ -25,6 +26,7 @@ export function Campana({ items }: { items: Notificacion[] }) {
   const [, start] = useTransition();
   const caja = useRef<HTMLDivElement>(null);
   const boton = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<React.CSSProperties>({});
 
   function ubicar() {
@@ -40,7 +42,7 @@ export function Campana({ items }: { items: Notificacion[] }) {
 
   useEffect(() => {
     if (!abierta) return;
-    const cerrar = (e: MouseEvent) => { if (caja.current && !caja.current.contains(e.target as Node)) setAbierta(false); };
+    const cerrar = (e: MouseEvent) => { const t = e.target as Node; if (!caja.current?.contains(t) && !panel.current?.contains(t)) setAbierta(false); };
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setAbierta(false); };
     document.addEventListener('mousedown', cerrar);
     document.addEventListener('keydown', esc);
@@ -63,8 +65,8 @@ export function Campana({ items }: { items: Notificacion[] }) {
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></svg>
         {sinLeer > 0 && <span className="et-bell__count">{sinLeer > 99 ? '99+' : sinLeer}</span>}
       </button>
-      {abierta && (
-        <div className="et-bell__panel" role="dialog" aria-label="Notificaciones" style={pos}>
+      {abierta && typeof document !== 'undefined' && createPortal(
+        <div ref={panel} className="et-bell__panel" role="dialog" aria-label="Notificaciones" style={pos}>
           <div className="et-bell__head">
             <strong>Notificaciones</strong>
             {sinLeer > 0 && <button type="button" className="et-bell__link" onClick={leerTodas}>Marcar todas como leídas</button>}
@@ -92,6 +94,8 @@ export function Campana({ items }: { items: Notificacion[] }) {
             </ul>
           )}
         </div>
+,
+        document.body,
       )}
     </div>
   );
