@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { getPerfil, tiene } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
-import { normalizarTelefono } from '@/lib/format';
+import { normalizar, normalizarTelefono } from '@/lib/format';
+import { Filtros } from '@/components/Filtros';
 import { errorTexto, volver } from '@/lib/acciones';
 import { Badge, Flash, PageHead } from '@/components/ui';
 import { ImportarPlanilla } from '@/components/ImportarPlanilla';
@@ -9,13 +10,23 @@ import { BotonEliminar } from '@/components/BotonEliminar';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 
 const CARGOS = ['T. Leader', 'Torrista', 'Installer', 'Chofer', 'Otro'];
+const CLAVES_FILTRO = ['q', 'c', 'cargo', 'estado', 'doc'] as const;
+
+/** Arma "/personal?..." con los filtros que estaban puestos, para volver a la misma vista después de guardar. */
+function ruta(form: FormData) {
+  const orig = new URLSearchParams(String(form.get('filtros') || ''));
+  const p = new URLSearchParams();
+  for (const k of CLAVES_FILTRO) { const v = orig.get(k); if (v) p.set(k, v); }
+  const qs = p.toString();
+  return qs ? `/personal?${qs}` : '/personal';
+}
 
 async function guardar(form: FormData) {
   'use server';
   const id = String(form.get('id') || '');
   const telRaw = String(form.get('telefono') || '').trim();
   const tel = telRaw ? normalizarTelefono(telRaw) : null;
-  if (telRaw && !tel) volver('/personal', { error: `El celular “${telRaw}” no parece válido. Usá código de área + número, ej. 11 2345 6789.` });
+  if (telRaw && !tel) volver(ruta(form), { error: `El celular “${telRaw}” no parece válido. Usá código de área + número, ej. 11 2345 6789.` });
   const datos = {
     nombre: String(form.get('nombre') || '').trim(), cargo: String(form.get('cargo')),
     cuadrilla_id: form.get('cuadrilla') ? Number(form.get('cuadrilla')) : null, telefono_whatsapp: tel,
@@ -23,9 +34,9 @@ async function guardar(form: FormData) {
   };
   const sb = await supabaseServer();
   const { error } = id ? await sb.from('personal').update(datos).eq('id', id) : await sb.from('personal').insert(datos);
-  if (error) volver('/personal', { error: error.code === '23505' ? 'Ese celular ya está cargado en otra persona.' : errorTexto(error) });
+  if (error) volver(ruta(form), { error: error.code === '23505' ? 'Ese celular ya está cargado en otra persona.' : errorTexto(error) });
   await sb.rpc('auditar', { p_accion: id ? 'editó persona' : 'agregó persona', p_entidad: 'personal', p_entidad_id: datos.nombre, p_detalle: {} });
-  volver('/personal', { ok: id ? 'Guardado.' : `${datos.nombre} agregado.` });
+  volver(ruta(form), { ok: id ? 'Guardado.' : `${datos.nombre} agregado.` });
 }
 
 
@@ -35,28 +46,28 @@ type P = { id: string; nombre: string; cargo: string; cuadrilla_id: number | nul
 async function eliminar(form: FormData) {
   'use server';
   const perfil = await getPerfil();
-  if (!tiene(perfil, 'administracion')) volver('/personal', { error: 'No tenés permiso para eliminar personal.' });
+  if (!tiene(perfil, 'administracion')) volver(ruta(form), { error: 'No tenés permiso para eliminar personal.' });
   const id = String(form.get('id') || '');
   const sb = await supabaseServer();
   const { data: p } = await sb.from('personal').select('nombre').eq('id', id).maybeSingle();
-  if (!p) volver('/personal', { error: 'Esa persona ya no existe.' });
+  if (!p) volver(ruta(form), { error: 'Esa persona ya no existe.' });
   const { data: docs } = await sb.from('documentos').select('archivo_path').eq('personal_id', id);
   const { error } = await sb.from('personal').delete().eq('id', id);
   if (error) {
     if (error.code === '23503') {
       await sb.from('personal').update({ activo: false }).eq('id', id);
       await sb.rpc('auditar', { p_accion: 'dio de baja persona', p_entidad: 'personal', p_entidad_id: p!.nombre, p_detalle: {} });
-      volver('/personal', { ok: `${p!.nombre} tiene solicitudes cargadas, así que no se puede borrar: la dejé como inactiva.` });
+      volver(ruta(form), { ok: `${p!.nombre} tiene solicitudes cargadas, así que no se puede borrar: la dejé como inactiva.` });
     }
-    volver('/personal', { error: errorTexto(error) });
+    volver(ruta(form), { error: errorTexto(error) });
   }
   const archivos = (docs ?? []).map((d) => d.archivo_path).filter((x): x is string => !!x);
   if (archivos.length) await supabaseAdmin().storage.from('documentos').remove(archivos);
   await sb.rpc('auditar', { p_accion: 'eliminó persona', p_entidad: 'personal', p_entidad_id: p!.nombre, p_detalle: { documentos: docs?.length ?? 0 } });
-  volver('/personal', { ok: `${p!.nombre} eliminado.` });
+  volver(ruta(form), { ok: `${p!.nombre} eliminado.` });
 }
 
-export default async function Personal({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; c?: string }> }) {
+export default async function Personal({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; c?: string; q?: string; cargo?: string; estado?: string; doc?: string }> }) {
   const perfil = await getPerfil();
   const q = await searchParams;
   const puede = tiene(perfil, 'administracion');
@@ -67,7 +78,17 @@ export default async function Personal({ searchParams }: { searchParams: Promise
     sb.from('v_personal_habilitacion').select('personal_id,bloqueado'),
   ]);
   const bloqueado = new Map((hab ?? []).map((h) => [h.personal_id, h.bloqueado]));
-  const lista = ((personas ?? []) as P[]).filter((p) => !q.c || String(p.cuadrilla_id) === q.c);
+  const filtros = new URLSearchParams(Object.fromEntries(CLAVES_FILTRO.flatMap((k) => (q[k] ? [[k, q[k]!]] : [])))).toString();
+  const todas = (personas ?? []) as P[];
+  const busca = normalizar(q.q).trim();
+  const buscaNum = busca.replace(/\D/g, '');
+  const lista = todas.filter((p) =>
+    (!q.c || (q.c === 'sin' ? !p.cuadrilla_id : String(p.cuadrilla_id) === q.c)) &&
+    (!q.cargo || p.cargo === q.cargo) &&
+    (!q.estado || (q.estado === 'activos' ? p.activo : !p.activo)) &&
+    (!q.doc || (q.doc === 'bloqueados' ? !!bloqueado.get(p.id) : !bloqueado.get(p.id))) &&
+    (!busca || normalizar(p.nombre).includes(busca) || normalizar(p.legajo).includes(busca) ||
+      (buscaNum.length >= 3 && (p.telefono_whatsapp ?? '').includes(buscaNum))));
   const nombreCuadrilla = new Map((cuadrillas ?? []).map((c) => [c.id, c.nombre]));
   const tlSinCelular = lista.filter((p) => p.activo && p.cargo === 'T. Leader' && !p.telefono_whatsapp).length;
 
@@ -86,10 +107,16 @@ export default async function Personal({ searchParams }: { searchParams: Promise
       <PageHead eyebrow="Personal" title="Personal y cuadrillas" sub="El celular de WhatsApp es lo que usa el bot para reconocer a cada persona." />
       <Flash ok={q.ok} error={q.error} />
       {tlSinCelular > 0 && <div className="et-alert et-alert--warn"><div><div className="et-alert__title">{tlSinCelular} team leader{tlSinCelular > 1 ? 's' : ''} sin celular</div><div className="et-alert__body">Sin el celular no pueden usar el bot.</div></div></div>}
-      <div className="et-filterbar">
-        <Link className={'et-chip' + (!q.c ? ' is-active' : '')} href="/personal">Todas</Link>
-        {(cuadrillas ?? []).map((c) => <Link key={c.id} className={'et-chip' + (q.c === String(c.id) ? ' is-active' : '')} href={`/personal?c=${c.id}`}>{c.nombre}</Link>)}
-      </div>
+      <Filtros
+        placeholder="Buscar por nombre, legajo o celular…"
+        total={todas.length} visibles={lista.length}
+        selects={[
+          { name: 'c', label: 'Cuadrilla', opciones: [...(cuadrillas ?? []).map((c) => ({ value: String(c.id), label: c.nombre })), { value: 'sin', label: 'Sin cuadrilla' }] },
+          { name: 'cargo', label: 'Cargo', opciones: CARGOS.map((c) => ({ value: c, label: c })) },
+          { name: 'estado', label: 'Estado', opciones: [{ value: 'activos', label: 'Activos' }, { value: 'inactivos', label: 'Inactivos' }] },
+          { name: 'doc', label: 'Documentación', opciones: [{ value: 'habilitados', label: 'Habilitados' }, { value: 'bloqueados', label: 'Bloqueados' }] },
+        ]}
+      />
       <div className="et-table-wrap">
         <table className="et-table">
           <thead><tr><th>Nombre</th><th>Cargo</th><th>Cuadrilla</th><th>Celular WhatsApp</th><th>Legajo</th><th>Activo</th><th>Documentación</th><th></th></tr></thead>
@@ -99,16 +126,17 @@ export default async function Personal({ searchParams }: { searchParams: Promise
                 {fila(p)}
                 <td><input form={`p-${p.id}`} type="checkbox" name="activo" defaultChecked={p.activo} aria-label="Activo" /></td>
                 <td><Link href={`/documentacion/${p.id}`}>{bloqueado.get(p.id) ? <Badge tono="crit">Bloqueado</Badge> : <Badge tono="ok">Habilitado</Badge>}</Link></td>
-                <td><div className="inline" style={{ gap: 6, flexWrap: 'nowrap' }}><form id={`p-${p.id}`} action={guardar}><input type="hidden" name="id" value={p.id} /><button className="et-btn et-btn--secondary et-btn--sm" type="submit">Guardar</button></form><Link className="et-btn et-btn--ghost et-btn--sm" href={`/documentacion/${p.id}`}>Ver</Link><BotonEliminar id={p.id} nombre={p.nombre} action={eliminar} /></div></td>
+                <td><div className="inline" style={{ gap: 6, flexWrap: 'nowrap' }}><form id={`p-${p.id}`} action={guardar}><input type="hidden" name="id" value={p.id} /><input type="hidden" name="filtros" value={filtros} /><button className="et-btn et-btn--secondary et-btn--sm" type="submit">Guardar</button></form><Link className="et-btn et-btn--ghost et-btn--sm" href={`/documentacion/${p.id}`}>Ver</Link><BotonEliminar id={p.id} nombre={p.nombre} action={eliminar} filtros={filtros} /></div></td>
               </tr>
             ) : (
               <tr key={p.id}><td style={{ fontWeight: 600 }}>{p.nombre}</td><td>{p.cargo}</td><td>{p.cuadrilla_id ? nombreCuadrilla.get(p.cuadrilla_id) : '—'}</td><td>{p.telefono_whatsapp ? `+${p.telefono_whatsapp}` : '—'}</td><td>{p.legajo ?? '—'}</td><td>{p.activo ? 'Sí' : 'No'}</td><td><Link href={`/documentacion/${p.id}`}>{bloqueado.get(p.id) ? <Badge tono="crit">Bloqueado</Badge> : <Badge tono="ok">Habilitado</Badge>}</Link></td><td><Link className="et-btn et-btn--ghost et-btn--sm" href={`/documentacion/${p.id}`}>Ver</Link></td></tr>
             ))}
+            {lista.length === 0 && <tr><td colSpan={8} className="muted" style={{ textAlign: 'center', padding: 16 }}>Nadie coincide con la búsqueda.</td></tr>}
             {puede && (
               <tr style={{ background: 'var(--surface-page)' }}>
                 {fila()}
                 <td colSpan={2} className="muted small">Nueva persona</td>
-                <td><form id="nuevo" action={guardar}><button className="et-btn et-btn--primary et-btn--sm" type="submit">Agregar</button></form></td>
+                <td><form id="nuevo" action={guardar}><input type="hidden" name="filtros" value={filtros} /><button className="et-btn et-btn--primary et-btn--sm" type="submit">Agregar</button></form></td>
               </tr>
             )}
           </tbody>

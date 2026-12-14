@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { getPerfil } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
-import { CONDICION_DOC, diasTexto, fecha, fechaHora } from '@/lib/format';
+import { CONDICION_DOC, diasTexto, fecha, fechaHora, normalizar } from '@/lib/format';
+import { Filtros } from '@/components/Filtros';
 import { Badge, Empty, Flash, Kpi, PageHead } from '@/components/ui';
 
 type Fila = { personal_id: string; nombre: string; cargo: string; cuadrilla: string | null; cuadrilla_id: number | null; tipo_id: number; tipo: string; orden: number; bloquea: boolean; vence: string | null; dias: number | null; condicion: string; renovacion_pendiente: boolean };
@@ -10,7 +11,7 @@ const FILTROS = [
   { id: 'todos', label: 'Todos' }, { id: 'bloqueados', label: 'Bloqueados' }, { id: 'alertas', label: 'Con alertas' }, { id: 'habilitados', label: 'Habilitados' },
 ];
 
-export default async function Documentacion({ searchParams }: { searchParams: Promise<{ f?: string; c?: string; ok?: string; error?: string }> }) {
+export default async function Documentacion({ searchParams }: { searchParams: Promise<{ f?: string; c?: string; q?: string; cargo?: string; ok?: string; error?: string }> }) {
   await getPerfil();
   const q = await searchParams;
   const sb = await supabaseServer();
@@ -33,12 +34,17 @@ export default async function Documentacion({ searchParams }: { searchParams: Pr
     const alerta = docs.some((d) => d.condicion === 'por_vencer');
     return { ...p, bloqueado, alerta, k: bloqueado ? 'bloqueados' : alerta ? 'alertas' : 'habilitados' };
   });
-  const porCuadrilla = q.c ? lista.filter((p) => String(p.cuadrillaId) === q.c) : lista;
+  const busca = normalizar(q.q).trim();
+  const cargos = [...new Set(lista.map((p) => p.cargo))].sort();
+  const porCuadrilla = lista.filter((p) =>
+    (!q.c || String(p.cuadrillaId) === q.c) &&
+    (!q.cargo || p.cargo === q.cargo) &&
+    (!busca || normalizar(p.nombre).includes(busca)));
   const visibles = porCuadrilla.filter((p) => !q.f || q.f === 'todos' || p.k === q.f);
   const bloqueados = lista.filter((p) => p.bloqueado);
   const porVencer = ((filas ?? []) as Fila[]).filter((f) => f.condicion === 'por_vencer').length;
   const cuadrillasAfectadas = new Set(bloqueados.map((p) => p.cuadrilla)).size;
-  const link = (f?: string, c?: string) => `/documentacion?${new URLSearchParams({ ...(f ? { f } : {}), ...(c ? { c } : {}) })}`;
+  const link = (f?: string, c?: string) => `/documentacion?${new URLSearchParams({ ...(f ? { f } : {}), ...(c ? { c } : {}), ...(q.q ? { q: q.q } : {}), ...(q.cargo ? { cargo: q.cargo } : {}) })}`;
 
   return (
     <>
@@ -63,7 +69,12 @@ export default async function Documentacion({ searchParams }: { searchParams: Pr
         </section>
       )}
 
-      <div className="et-filterbar">
+      <Filtros
+        placeholder="Buscar persona…"
+        total={lista.length} visibles={visibles.length}
+        selects={[{ name: 'cargo', label: 'Cargo', opciones: cargos.map((c) => ({ value: c, label: c })) }]}
+      />
+      <div className="et-filterbar" style={{ borderTop: 0 }}>
         {FILTROS.map((f) => <Link key={f.id} className={'et-chip' + ((q.f ?? 'todos') === f.id ? ' is-active' : '')} href={link(f.id, q.c)}>{f.label} <span className="et-chip__count">{f.id === 'todos' ? porCuadrilla.length : porCuadrilla.filter((p) => p.k === f.id).length}</span></Link>)}
         <span style={{ width: 1, height: 20, background: 'var(--border)' }} />
         <Link className={'et-chip' + (!q.c ? ' is-active' : '')} href={link(q.f)}>Todas</Link>

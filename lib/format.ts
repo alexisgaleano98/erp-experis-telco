@@ -69,3 +69,8 @@ export function normalizarTelefono(input: string): string | null {
   }
   return d.length === 10 ? '549' + d : null;
 }
+
+/** Compara sin importar mayúsculas ni tildes: "garcia" encuentra "García". */
+export function normalizar(s: string | null | undefined) {
+  return (s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
