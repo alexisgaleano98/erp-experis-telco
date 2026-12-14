@@ -5,6 +5,8 @@ import { normalizarTelefono } from '@/lib/format';
 import { errorTexto, volver } from '@/lib/acciones';
 import { Badge, Flash, PageHead } from '@/components/ui';
 import { ImportarPlanilla } from '@/components/ImportarPlanilla';
+import { BotonEliminar } from '@/components/BotonEliminar';
+import { supabaseAdmin } from '@/lib/supabase/admin';
 
 const CARGOS = ['T. Leader', 'Torrista', 'Installer', 'Chofer', 'Otro'];
 
@@ -28,6 +30,31 @@ async function guardar(form: FormData) {
 
 
 type P = { id: string; nombre: string; cargo: string; cuadrilla_id: number | null; telefono_whatsapp: string | null; legajo: string | null; activo: boolean };
+
+/** Elimina a una persona (renuncias o duplicados). Si tiene solicitudes cargadas, no se puede borrar y queda inactiva. */
+async function eliminar(form: FormData) {
+  'use server';
+  const perfil = await getPerfil();
+  if (!tiene(perfil, 'administracion')) volver('/personal', { error: 'No tenés permiso para eliminar personal.' });
+  const id = String(form.get('id') || '');
+  const sb = await supabaseServer();
+  const { data: p } = await sb.from('personal').select('nombre').eq('id', id).maybeSingle();
+  if (!p) volver('/personal', { error: 'Esa persona ya no existe.' });
+  const { data: docs } = await sb.from('documentos').select('archivo_path').eq('personal_id', id);
+  const { error } = await sb.from('personal').delete().eq('id', id);
+  if (error) {
+    if (error.code === '23503') {
+      await sb.from('personal').update({ activo: false }).eq('id', id);
+      await sb.rpc('auditar', { p_accion: 'dio de baja persona', p_entidad: 'personal', p_entidad_id: p!.nombre, p_detalle: {} });
+      volver('/personal', { ok: `${p!.nombre} tiene solicitudes cargadas, así que no se puede borrar: la dejé como inactiva.` });
+    }
+    volver('/personal', { error: errorTexto(error) });
+  }
+  const archivos = (docs ?? []).map((d) => d.archivo_path).filter((x): x is string => !!x);
+  if (archivos.length) await supabaseAdmin().storage.from('documentos').remove(archivos);
+  await sb.rpc('auditar', { p_accion: 'eliminó persona', p_entidad: 'personal', p_entidad_id: p!.nombre, p_detalle: { documentos: docs?.length ?? 0 } });
+  volver('/personal', { ok: `${p!.nombre} eliminado.` });
+}
 
 export default async function Personal({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; c?: string }> }) {
   const perfil = await getPerfil();
@@ -71,11 +98,11 @@ export default async function Personal({ searchParams }: { searchParams: Promise
               <tr key={p.id} style={p.activo ? undefined : { opacity: 0.55 }}>
                 {fila(p)}
                 <td><input form={`p-${p.id}`} type="checkbox" name="activo" defaultChecked={p.activo} aria-label="Activo" /></td>
-                <td><Link href={`/documentacion/${p.id}`}>{bloqueado.get(p.id) ? <Badge tono="crit">Bloqueado</Badge> : <Badge tono="ok">Ver</Badge>}</Link></td>
-                <td><form id={`p-${p.id}`} action={guardar}><input type="hidden" name="id" value={p.id} /><button className="et-btn et-btn--secondary et-btn--sm" type="submit">Guardar</button></form></td>
+                <td><Link href={`/documentacion/${p.id}`}>{bloqueado.get(p.id) ? <Badge tono="crit">Bloqueado</Badge> : <Badge tono="ok">Habilitado</Badge>}</Link></td>
+                <td><div className="inline" style={{ gap: 6, flexWrap: 'nowrap' }}><form id={`p-${p.id}`} action={guardar}><input type="hidden" name="id" value={p.id} /><button className="et-btn et-btn--secondary et-btn--sm" type="submit">Guardar</button></form><Link className="et-btn et-btn--ghost et-btn--sm" href={`/documentacion/${p.id}`}>Ver</Link><BotonEliminar id={p.id} nombre={p.nombre} action={eliminar} /></div></td>
               </tr>
             ) : (
-              <tr key={p.id}><td style={{ fontWeight: 600 }}>{p.nombre}</td><td>{p.cargo}</td><td>{p.cuadrilla_id ? nombreCuadrilla.get(p.cuadrilla_id) : '—'}</td><td>{p.telefono_whatsapp ? `+${p.telefono_whatsapp}` : '—'}</td><td>{p.legajo ?? '—'}</td><td>{p.activo ? 'Sí' : 'No'}</td><td><Link href={`/documentacion/${p.id}`}>{bloqueado.get(p.id) ? <Badge tono="crit">Bloqueado</Badge> : <Badge tono="ok">Ver</Badge>}</Link></td><td /></tr>
+              <tr key={p.id}><td style={{ fontWeight: 600 }}>{p.nombre}</td><td>{p.cargo}</td><td>{p.cuadrilla_id ? nombreCuadrilla.get(p.cuadrilla_id) : '—'}</td><td>{p.telefono_whatsapp ? `+${p.telefono_whatsapp}` : '—'}</td><td>{p.legajo ?? '—'}</td><td>{p.activo ? 'Sí' : 'No'}</td><td><Link href={`/documentacion/${p.id}`}>{bloqueado.get(p.id) ? <Badge tono="crit">Bloqueado</Badge> : <Badge tono="ok">Habilitado</Badge>}</Link></td><td><Link className="et-btn et-btn--ghost et-btn--sm" href={`/documentacion/${p.id}`}>Ver</Link></td></tr>
             ))}
             {puede && (
               <tr style={{ background: 'var(--surface-page)' }}>
