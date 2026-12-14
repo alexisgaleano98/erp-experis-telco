@@ -1,11 +1,10 @@
 import Link from 'next/link';
 import { getPerfil, tiene } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
-import { supabaseAdmin } from '@/lib/supabase/admin';
 import { normalizarTelefono } from '@/lib/format';
 import { errorTexto, volver } from '@/lib/acciones';
-import { clave, leerCsv, parseFecha, normalizarCargo } from '@/lib/importar';
 import { Badge, Flash, PageHead } from '@/components/ui';
+import { ImportarPlanilla } from '@/components/ImportarPlanilla';
 
 const CARGOS = ['T. Leader', 'Torrista', 'Installer', 'Chofer', 'Otro'];
 
@@ -27,41 +26,6 @@ async function guardar(form: FormData) {
   volver('/personal', { ok: id ? 'Guardado.' : `${datos.nombre} agregado.` });
 }
 
-/** Importa personal y vencimientos desde un CSV (solo administrador). */
-async function importar(form: FormData) {
-  'use server';
-  const perfil = await getPerfil();
-  if (!perfil.roles.includes('admin')) volver('/personal', { error: 'Solo el administrador importa.' });
-  const archivo = form.get('csv') as File | null;
-  if (!archivo || archivo.size === 0) volver('/personal', { error: 'Elegí el archivo CSV.' });
-  const filas = leerCsv(await archivo!.text());
-  const db = supabaseAdmin();
-  const [{ data: cuadrillas }, { data: tipos }] = await Promise.all([db.from('cuadrillas').select('id,nombre'), db.from('tipos_documento').select('id,nombre')]);
-  const cuadrillaPorNombre = new Map((cuadrillas ?? []).map((c) => [c.nombre.toLowerCase(), c.id]));
-  let personas = 0, docs = 0;
-  const errores: string[] = [];
-  for (const [n, f] of filas.entries()) {
-    const nombre = (f['nombre'] ?? '').replace(/\*/g, '').trim();
-    if (!nombre) continue;
-    const cuadrillaTxt = (f['cuadrilla'] ?? '').trim();
-    const cuadrillaId = cuadrillaTxt ? cuadrillaPorNombre.get(cuadrillaTxt.toLowerCase()) ?? cuadrillaPorNombre.get(`cuadrilla ${cuadrillaTxt.padStart(2, '0')}`) ?? null : null;
-    const tel = f['telefono'] ? normalizarTelefono(f['telefono']) : null;
-    const { data: existente } = await db.from('personal').select('id').ilike('nombre', nombre).maybeSingle();
-    const datos = { nombre, cargo: normalizarCargo(f['cargo'] ?? ''), cuadrilla_id: cuadrillaId, legajo: f['legajo'] || null, fecha_ingreso: parseFecha(f['ingreso']), ...(tel ? { telefono_whatsapp: tel } : {}) };
-    const r = existente ? await db.from('personal').update(datos).eq('id', existente.id).select('id').single() : await db.from('personal').insert(datos).select('id').single();
-    if (r.error || !r.data) { errores.push(`Fila ${n + 2} (${nombre}): ${errorTexto(r.error)}`); continue; }
-    personas++;
-    for (const t of tipos ?? []) {
-      const vence = parseFecha(f[clave(t.nombre)]);
-      if (!vence) continue;
-      await db.from('documentos').update({ estado: 'reemplazado' }).eq('personal_id', r.data.id).eq('tipo_id', t.id).eq('estado', 'vigente');
-      const { error } = await db.from('documentos').insert({ personal_id: r.data.id, tipo_id: t.id, vence, estado: 'vigente', origen: 'importacion', observacion: 'Importado de la planilla: revisar' });
-      if (!error) docs++;
-    }
-  }
-  await db.from('auditoria').insert({ usuario_id: perfil.id, actor: perfil.nombre ?? perfil.email, accion: 'importó planilla', entidad: 'personal', entidad_id: archivo!.name, detalle: { personas, docs, errores: errores.length } });
-  volver('/personal', errores.length ? { error: `Importé ${personas} personas y ${docs} vencimientos. Con error: ${errores.slice(0, 3).join(' · ')}` } : { ok: `Importé ${personas} personas y ${docs} vencimientos.` });
-}
 
 type P = { id: string; nombre: string; cargo: string; cuadrilla_id: number | null; telefono_whatsapp: string | null; legajo: string | null; activo: boolean };
 
@@ -124,11 +88,7 @@ export default async function Personal({ searchParams }: { searchParams: Promise
         </table>
       </div>
       {perfil.roles.includes('admin') && (
-        <form action={importar} className="et-card stack" style={{ gap: 12 }}>
-          <div><div className="et-eyebrow">Importar planilla</div><h2 className="et-card__title" style={{ marginTop: 4 }}>Cargar personal y vencimientos desde un CSV</h2></div>
-          <p className="muted small" style={{ margin: 0 }}>Columnas: nombre, cargo, cuadrilla, telefono, legajo, ingreso, y una columna por documento con la fecha de vencimiento (DNI, Apto médico, Constancia de EPP, Capacitación en altura, Planilla de torrista). Si la persona ya existe, se actualiza. Los vencimientos quedan marcados “Importado: revisar”.</p>
-          <div className="inline"><input type="file" name="csv" accept=".csv,text/csv" required /><button className="et-btn et-btn--secondary" type="submit">Importar</button></div>
-        </form>
+        <ImportarPlanilla />
       )}
     </>
   );
