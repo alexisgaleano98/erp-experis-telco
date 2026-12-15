@@ -2,21 +2,47 @@ import { getPerfil, tiene } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
 import { errorTexto, volver } from '@/lib/acciones';
 import { Badge, Flash, PageHead } from '@/components/ui';
+import { GuardarTodo } from '@/components/GuardarTodo';
+import { filasDe } from '@/lib/filas';
 
 const talles = (v: FormDataEntryValue | null) => String(v || '').split(',').map((t) => t.trim().toUpperCase()).filter(Boolean);
 
-async function guardar(form: FormData) {
-  'use server';
+type SB = Awaited<ReturnType<typeof supabaseServer>>;
+
+async function guardarUno(sb: SB, form: FormData) {
   const id = Number(form.get('id'));
-  const sb = await supabaseServer();
   const datos = {
     stock: Number(form.get('stock')), stock_minimo: Number(form.get('minimo')),
     ubicacion: String(form.get('ubicacion') || '') || null, talles: talles(form.get('talles')), activo: form.get('activo') === 'on',
   };
   const { error } = await sb.from('catalogo_items').update(datos).eq('id', id);
-  if (error) volver('/catalogo', { error: errorTexto(error) });
+  if (error) return errorTexto(error);
   await sb.rpc('auditar', { p_accion: 'actualizó stock', p_entidad: 'catálogo', p_entidad_id: String(id), p_detalle: datos });
+  return null;
+}
+
+async function guardar(form: FormData) {
+  'use server';
+  const error = await guardarUno(await supabaseServer(), form);
+  if (error) volver('/catalogo', { error });
   volver('/catalogo', { ok: 'Guardado.' });
+}
+
+/** "Guardar todo": guarda de una todos los ítems que se modificaron. */
+async function guardarTodo(form: FormData) {
+  'use server';
+  const filas = filasDe(form);
+  if (!filas.length) volver('/catalogo', { error: 'No había cambios para guardar.' });
+  const sb = await supabaseServer();
+  let ok = 0;
+  const errores: string[] = [];
+  for (const f of filas) {
+    const e = await guardarUno(sb, f);
+    if (e) errores.push(`${f.get('nombre') || 'ítem ' + f.get('id')}: ${e}`); else ok++;
+  }
+  const hecho = ok ? `Se guardaron ${ok} ítem${ok > 1 ? 's' : ''}.` : '';
+  if (errores.length) volver('/catalogo', { ok: hecho || undefined, error: `No se pudo guardar: ${errores.join(' · ')}`.slice(0, 600) });
+  volver('/catalogo', { ok: hecho });
 }
 
 async function crear(form: FormData) {
@@ -58,7 +84,7 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
                     <td className="is-num"><input form={`f${i.id}`} className="et-input" name="minimo" type="number" min={0} defaultValue={i.stock_minimo} style={{ height: 32, width: 72, textAlign: 'right' }} aria-label="Mínimo" /></td>
                     <td><input form={`f${i.id}`} className="et-input" name="ubicacion" defaultValue={i.ubicacion ?? ''} style={{ height: 32, width: 120 }} aria-label="Ubicación" /></td>
                     <td><input form={`f${i.id}`} type="checkbox" name="activo" defaultChecked={i.activo} aria-label="Activo" /></td>
-                    <td><form id={`f${i.id}`} action={guardar}><input type="hidden" name="id" value={i.id} /><button className="et-btn et-btn--secondary et-btn--sm" type="submit">Guardar</button></form></td>
+                    <td><form id={`f${i.id}`} data-fila={i.id} action={guardar}><input type="hidden" name="id" value={i.id} /><input type="hidden" name="nombre" value={i.nombre} /><button className="et-btn et-btn--secondary et-btn--sm" type="submit">Guardar</button></form></td>
                   </>
                 ) : (
                   <><td>{i.talles.join(', ') || '—'}</td><td className="is-num">{i.stock}</td><td className="is-num">{i.stock_minimo}</td><td>{i.ubicacion ?? '—'}</td><td>{i.activo ? 'Sí' : 'No'}</td><td /></>
@@ -68,6 +94,7 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
           </tbody>
         </table>
       </div>
+      {puede && <GuardarTodo action={guardarTodo} marca={Date.now()} />}
       {puede && (
         <form action={crear} className="et-card inline" style={{ alignItems: 'flex-end' }}>
           <label className="et-field" style={{ flex: 2, minWidth: 200 }}><span className="et-field__label">Nuevo ítem</span><input className="et-input" name="nombre" required placeholder="Ej.: Arnés tipo paracaidista" /></label>

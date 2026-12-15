@@ -6,7 +6,7 @@ export function Badge({ tono, children }: { tono: string; children: ReactNode })
 
 export function Flash({ ok, error }: { ok?: string; error?: string }) {
   if (!ok && !error) return null;
-  return <div className={`flash flash--${error ? 'error' : 'ok'}`} role="status">{error ?? ok}</div>;
+  return <>{ok && <div className="flash flash--ok" role="status">{ok}</div>}{error && <div className="flash flash--error" role="status">{error}</div>}</>;
 }
 
 export function Kpi({ label, value, foot, tono }: { label: string; value: ReactNode; foot?: ReactNode; tono?: 'ok' | 'warn' | 'crit' | 'dark' }) {

@@ -210,3 +210,10 @@ a.et-bell__title:hover { text-decoration: underline; }
 .et-bell__link { all: unset; cursor: pointer; font-size: 12px; font-weight: 600; color: #4b4fd6; }
 .et-bell__link:hover { text-decoration: underline; }
 .et-bell__empty { padding: 28px 14px; text-align: center; font-size: 13px; color: #8a8aa0; }
+
+/* Guardar todo: barra fija abajo + filas modificadas resaltadas */
+.et-guardar-todo { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 12px; padding: 10px 14px; background: var(--surface-card); border: 1px solid var(--border); border-radius: 10px; color: var(--ink-muted); font-size: 13px; }
+.et-guardar-todo.is-activa { border-color: var(--accent); box-shadow: var(--shadow-overlay); color: var(--ink); }
+.et-guardar-todo__txt { margin-right: auto; }
+.et-table tr.et-fila--sucia td { background: var(--status-warn-bg); }
+.et-table tr.et-fila--sucia td:first-child { box-shadow: inset 3px 0 0 var(--status-warn); }

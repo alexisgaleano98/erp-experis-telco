@@ -7,6 +7,8 @@ import { errorTexto, volver } from '@/lib/acciones';
 import { Badge, Flash, PageHead } from '@/components/ui';
 import { ImportarPlanilla } from '@/components/ImportarPlanilla';
 import { BotonEliminar } from '@/components/BotonEliminar';
+import { GuardarTodo } from '@/components/GuardarTodo';
+import { filasDe } from '@/lib/filas';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 
 const CARGOS = ['T. Leader', 'Torrista', 'Installer', 'Chofer', 'Otro'];
@@ -21,24 +23,53 @@ function ruta(form: FormData) {
   return qs ? `/personal?${qs}` : '/personal';
 }
 
-async function guardar(form: FormData) {
-  'use server';
+type SB = Awaited<ReturnType<typeof supabaseServer>>;
+
+/** Guarda (o agrega) una persona. Devuelve un error legible o null si salió bien. */
+async function guardarUna(sb: SB, form: FormData): Promise<{ error: string | null; nombre: string; nuevo: boolean }> {
   const id = String(form.get('id') || '');
   const telRaw = String(form.get('telefono') || '').trim();
   const tel = telRaw ? normalizarTelefono(telRaw) : null;
-  if (telRaw && !tel) volver(ruta(form), { error: `El celular “${telRaw}” no parece válido. Usá código de área + número, ej. 11 2345 6789.` });
+  const nombre = String(form.get('nombre') || '').trim();
+  if (!nombre) return { error: 'Falta el nombre.', nombre: '(sin nombre)', nuevo: !id };
+  if (telRaw && !tel) return { error: `el celular “${telRaw}” no parece válido. Usá código de área + número, ej. 11 2345 6789.`, nombre, nuevo: !id };
   const datos = {
-    nombre: String(form.get('nombre') || '').trim(), cargo: String(form.get('cargo')),
+    nombre, cargo: String(form.get('cargo')),
     cuadrilla_id: form.get('cuadrilla') ? Number(form.get('cuadrilla')) : null, telefono_whatsapp: tel,
     legajo: String(form.get('legajo') || '') || null, activo: id ? form.get('activo') === 'on' : true,
   };
-  const sb = await supabaseServer();
   const { error } = id ? await sb.from('personal').update(datos).eq('id', id) : await sb.from('personal').insert(datos);
-  if (error) volver(ruta(form), { error: error.code === '23505' ? 'Ese celular ya está cargado en otra persona.' : errorTexto(error) });
+  if (error) return { error: error.code === '23505' ? 'ese celular ya está cargado en otra persona.' : errorTexto(error), nombre, nuevo: !id };
   await sb.rpc('auditar', { p_accion: id ? 'editó persona' : 'agregó persona', p_entidad: 'personal', p_entidad_id: datos.nombre, p_detalle: {} });
-  volver(ruta(form), { ok: id ? 'Guardado.' : `${datos.nombre} agregado.` });
+  return { error: null, nombre, nuevo: !id };
 }
 
+async function guardar(form: FormData) {
+  'use server';
+  const sb = await supabaseServer();
+  const r = await guardarUna(sb, form);
+  if (r.error) volver(ruta(form), { error: r.error.charAt(0).toUpperCase() + r.error.slice(1) });
+  volver(ruta(form), { ok: r.nuevo ? `${r.nombre} agregado.` : 'Guardado.' });
+}
+
+/** "Guardar todo": guarda de una todas las filas que se modificaron. */
+async function guardarTodo(form: FormData) {
+  'use server';
+  const perfil = await getPerfil();
+  if (!tiene(perfil, 'administracion')) volver(ruta(form), { error: 'No tenés permiso para editar personal.' });
+  const filas = filasDe(form);
+  if (!filas.length) volver(ruta(form), { error: 'No había cambios para guardar.' });
+  const sb = await supabaseServer();
+  let ok = 0;
+  const errores: string[] = [];
+  for (const f of filas) {
+    const r = await guardarUna(sb, f);
+    if (r.error) errores.push(`${r.nombre}: ${r.error}`); else ok++;
+  }
+  const hecho = ok ? `Se guardaron ${ok} fila${ok > 1 ? 's' : ''}.` : '';
+  if (errores.length) volver(ruta(form), { ok: hecho || undefined, error: `No se pudo guardar: ${errores.join(' · ')}`.slice(0, 600) });
+  volver(ruta(form), { ok: hecho });
+}
 
 type P = { id: string; nombre: string; cargo: string; cuadrilla_id: number | null; telefono_whatsapp: string | null; legajo: string | null; activo: boolean };
 
@@ -126,7 +157,7 @@ export default async function Personal({ searchParams }: { searchParams: Promise
                 {fila(p)}
                 <td><input form={`p-${p.id}`} type="checkbox" name="activo" defaultChecked={p.activo} aria-label="Activo" /></td>
                 <td><Link href={`/documentacion/${p.id}`}>{bloqueado.get(p.id) ? <Badge tono="crit">Bloqueado</Badge> : <Badge tono="ok">Habilitado</Badge>}</Link></td>
-                <td><div className="inline" style={{ gap: 6, flexWrap: 'nowrap' }}><form id={`p-${p.id}`} action={guardar}><input type="hidden" name="id" value={p.id} /><input type="hidden" name="filtros" value={filtros} /><button className="et-btn et-btn--secondary et-btn--sm" type="submit">Guardar</button></form><Link className="et-btn et-btn--ghost et-btn--sm" href={`/documentacion/${p.id}`}>Ver</Link><BotonEliminar id={p.id} nombre={p.nombre} action={eliminar} filtros={filtros} /></div></td>
+                <td><div className="inline" style={{ gap: 6, flexWrap: 'nowrap' }}><form id={`p-${p.id}`} data-fila={p.id} action={guardar}><input type="hidden" name="id" value={p.id} /><input type="hidden" name="filtros" value={filtros} /><button className="et-btn et-btn--secondary et-btn--sm" type="submit">Guardar</button></form><Link className="et-btn et-btn--ghost et-btn--sm" href={`/documentacion/${p.id}`}>Ver</Link><BotonEliminar id={p.id} nombre={p.nombre} action={eliminar} filtros={filtros} /></div></td>
               </tr>
             ) : (
               <tr key={p.id}><td style={{ fontWeight: 600 }}>{p.nombre}</td><td>{p.cargo}</td><td>{p.cuadrilla_id ? nombreCuadrilla.get(p.cuadrilla_id) : '—'}</td><td>{p.telefono_whatsapp ? `+${p.telefono_whatsapp}` : '—'}</td><td>{p.legajo ?? '—'}</td><td>{p.activo ? 'Sí' : 'No'}</td><td><Link href={`/documentacion/${p.id}`}>{bloqueado.get(p.id) ? <Badge tono="crit">Bloqueado</Badge> : <Badge tono="ok">Habilitado</Badge>}</Link></td><td><Link className="et-btn et-btn--ghost et-btn--sm" href={`/documentacion/${p.id}`}>Ver</Link></td></tr>
@@ -136,12 +167,13 @@ export default async function Personal({ searchParams }: { searchParams: Promise
               <tr style={{ background: 'var(--surface-page)' }}>
                 {fila()}
                 <td colSpan={2} className="muted small">Nueva persona</td>
-                <td><form id="nuevo" action={guardar}><input type="hidden" name="filtros" value={filtros} /><button className="et-btn et-btn--primary et-btn--sm" type="submit">Agregar</button></form></td>
+                <td><form id="nuevo" data-fila="nuevo" action={guardar}><input type="hidden" name="filtros" value={filtros} /><button className="et-btn et-btn--primary et-btn--sm" type="submit">Agregar</button></form></td>
               </tr>
             )}
           </tbody>
         </table>
       </div>
+      {puede && <GuardarTodo action={guardarTodo} filtros={filtros} marca={Date.now()} />}
       {perfil.roles.includes('admin') && (
         <ImportarPlanilla />
       )}
