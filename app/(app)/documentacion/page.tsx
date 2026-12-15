@@ -11,16 +11,20 @@ const FILTROS = [
   { id: 'todos', label: 'Todos' }, { id: 'bloqueados', label: 'Bloqueados' }, { id: 'alertas', label: 'Con alertas' }, { id: 'habilitados', label: 'Habilitados' },
 ];
 
-export default async function Documentacion({ searchParams }: { searchParams: Promise<{ f?: string; c?: string; q?: string; cargo?: string; ok?: string; error?: string }> }) {
+export default async function Documentacion({ searchParams }: { searchParams: Promise<{ f?: string; c?: string; proy?: string; q?: string; cargo?: string; ok?: string; error?: string }> }) {
   await getPerfil();
   const q = await searchParams;
   const sb = await supabaseServer();
-  const [{ data: filas }, { data: tipos }, { data: cuadrillas }, { data: pendientes }] = await Promise.all([
+  const [{ data: filas }, { data: tipos }, { data: cuadrillas }, { data: pendientes }, { data: proyectos }] = await Promise.all([
     sb.from('v_doc_estado').select('*').order('nombre'),
     sb.from('tipos_documento').select('id,nombre,orden').eq('activo', true).order('orden'),
-    sb.from('cuadrillas').select('id,nombre').eq('activa', true).order('nombre'),
+    sb.from('cuadrillas').select('id,nombre,proyecto_id').eq('activa', true).order('nombre'),
     sb.from('documentos').select('id,creado_en,origen,personal(id,nombre),tipos_documento(nombre)').eq('estado', 'pendiente_validacion').order('creado_en'),
+    sb.from('proyectos').select('id,nombre').order('orden').order('nombre'),
   ]);
+  const proyectoDe = new Map((cuadrillas ?? []).map((c) => [c.id, c.proyecto_id as number | null]));
+  const deProyecto = (cid: number | null) => String((cid && proyectoDe.get(cid)) || 'sin');
+  const cuadrillasVisibles = (cuadrillas ?? []).filter((c) => !q.proy || String(c.proyecto_id ?? 'sin') === q.proy);
 
   // Agrupar por persona
   const personas = new Map<string, { id: string; nombre: string; cargo: string; cuadrilla: string | null; cuadrillaId: number | null; docs: Map<number, Fila> }>();
@@ -37,6 +41,7 @@ export default async function Documentacion({ searchParams }: { searchParams: Pr
   const busca = normalizar(q.q).trim();
   const cargos = [...new Set(lista.map((p) => p.cargo))].sort();
   const porCuadrilla = lista.filter((p) =>
+    (!q.proy || deProyecto(p.cuadrillaId) === q.proy) &&
     (!q.c || String(p.cuadrillaId) === q.c) &&
     (!q.cargo || p.cargo === q.cargo) &&
     (!busca || normalizar(p.nombre).includes(busca)));
@@ -44,7 +49,7 @@ export default async function Documentacion({ searchParams }: { searchParams: Pr
   const bloqueados = lista.filter((p) => p.bloqueado);
   const porVencer = ((filas ?? []) as Fila[]).filter((f) => f.condicion === 'por_vencer').length;
   const cuadrillasAfectadas = new Set(bloqueados.map((p) => p.cuadrilla)).size;
-  const link = (f?: string, c?: string) => `/documentacion?${new URLSearchParams({ ...(f ? { f } : {}), ...(c ? { c } : {}), ...(q.q ? { q: q.q } : {}), ...(q.cargo ? { cargo: q.cargo } : {}) })}`;
+  const link = (f?: string, c?: string) => `/documentacion?${new URLSearchParams({ ...(f ? { f } : {}), ...(c ? { c } : {}), ...(q.q ? { q: q.q } : {}), ...(q.cargo ? { cargo: q.cargo } : {}), ...(q.proy ? { proy: q.proy } : {}) })}`;
 
   return (
     <>
@@ -72,13 +77,13 @@ export default async function Documentacion({ searchParams }: { searchParams: Pr
       <Filtros
         placeholder="Buscar persona…"
         total={lista.length} visibles={visibles.length}
-        selects={[{ name: 'cargo', label: 'Cargo', opciones: cargos.map((c) => ({ value: c, label: c })) }]}
+        selects={[{ name: 'proy', label: 'Proyecto', opciones: [...(proyectos ?? []).map((pr) => ({ value: String(pr.id), label: pr.nombre })), { value: 'sin', label: 'Sin proyecto' }] }, { name: 'cargo', label: 'Cargo', opciones: cargos.map((c) => ({ value: c, label: c })) }]}
       />
       <div className="et-filterbar" style={{ borderTop: 0 }}>
         {FILTROS.map((f) => <Link key={f.id} className={'et-chip' + ((q.f ?? 'todos') === f.id ? ' is-active' : '')} href={link(f.id, q.c)}>{f.label} <span className="et-chip__count">{f.id === 'todos' ? porCuadrilla.length : porCuadrilla.filter((p) => p.k === f.id).length}</span></Link>)}
         <span style={{ width: 1, height: 20, background: 'var(--border)' }} />
         <Link className={'et-chip' + (!q.c ? ' is-active' : '')} href={link(q.f)}>Todas</Link>
-        {(cuadrillas ?? []).map((c) => <Link key={c.id} className={'et-chip' + (q.c === String(c.id) ? ' is-active' : '')} href={link(q.f, String(c.id))}>{c.nombre.replace('Cuadrilla ', 'C')}</Link>)}
+        {cuadrillasVisibles.map((c) => <Link key={c.id} className={'et-chip' + (q.c === String(c.id) ? ' is-active' : '')} href={link(q.f, String(c.id))}>{c.nombre.replace('Cuadrilla ', 'C')}</Link>)}
       </div>
 
       {visibles.length === 0 ? <Empty>No hay personas en este filtro. Cargalas en Personal y cuadrillas.</Empty> : (
