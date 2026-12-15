@@ -6,7 +6,7 @@ import { useFormStatus } from 'react-dom';
 function Boton() {
   const { pending } = useFormStatus();
   return (
-    <button className="et-btn et-btn--primary" type="submit" disabled={pending} aria-disabled={pending}>
+    <button className={`et-btn et-btn--primary${pending ? ' is-cargando' : ''}`} type="submit" disabled={pending} aria-disabled={pending}>
       {pending ? 'Guardando…' : 'Cambiar contraseña'}
     </button>
   );
@@ -32,7 +32,7 @@ export function CambiarClaveForm({ action }: { action: (form: FormData) => Promi
   }
 
   return (
-    <form action={action} onSubmit={revisar} className="et-card stack" style={{ maxWidth: 420, gap: 12 }}>
+    <form action={action} onSubmit={revisar} data-carga-propia className="et-card stack" style={{ maxWidth: 420, gap: 12 }}>
       {aviso && <div className="flash flash--error">{aviso}</div>}
       <label className="et-field">
         <span className="et-field__label">Contraseña nueva</span>

@@ -217,3 +217,14 @@ a.et-bell__title:hover { text-decoration: underline; }
 .et-guardar-todo__txt { margin-right: auto; }
 .et-table tr.et-fila--sucia td { background: var(--status-warn-bg); }
 .et-table tr.et-fila--sucia td:first-child { box-shadow: inset 3px 0 0 var(--status-warn); }
+
+/* Indicador de carga al guardar: botón con círculo girando, barra arriba y aviso abajo */
+@keyframes et-giro { to { transform: rotate(360deg); } }
+@keyframes et-barra { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
+.et-spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: et-giro .7s linear infinite; flex: none; }
+.et-btn.is-cargando, .et-btn.is-cargando[disabled] { opacity: 1; cursor: progress; position: relative; }
+.et-btn.is-cargando::before { content: ""; width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: et-giro .7s linear infinite; flex: none; }
+.et-carga-barra { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 1000; overflow: hidden; background: var(--accent-soft); }
+.et-carga-barra::after { content: ""; position: absolute; top: 0; bottom: 0; width: 40%; background: var(--accent); animation: et-barra 1.1s ease-in-out infinite; }
+.et-carga-aviso { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 1000; display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 999px; background: var(--brand-navy, #11102a); color: #fff; font: 600 13px/18px var(--font-sans); box-shadow: var(--shadow-overlay); }
+@media (prefers-reduced-motion: reduce) { .et-spinner, .et-btn.is-cargando::before, .et-carga-barra::after { animation-duration: 2.5s; } }

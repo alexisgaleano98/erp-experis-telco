@@ -83,7 +83,7 @@ export function CargarDocumentoForm({ pid, tipos, action }: { pid: string; tipos
   }
 
   return (
-    <form onSubmit={enviar} noValidate className="et-card stack" style={{ gap: 12 }}>
+    <form onSubmit={enviar} noValidate data-carga-propia className="et-card stack" style={{ gap: 12 }}>
       <input type="hidden" name="pid" value={pid} />
       <div className="et-eyebrow">Cargar documento</div>
       {aviso && <div className="flash flash--error">{aviso}</div>}
@@ -94,7 +94,7 @@ export function CargarDocumentoForm({ pid, tipos, action }: { pid: string; tipos
       </div>
       <label className="et-field"><span className="et-field__label">Archivo (foto o PDF)</span><input type="file" name="archivo" accept="image/*,application/pdf" /><span className="et-field__help">Las fotos se achican solas. PDF hasta {MAX_MB} MB.</span></label>
       <label className="et-field"><span className="et-field__label">Observación</span><input className="et-input" name="obs" /></label>
-      <button className="et-btn et-btn--secondary" type="submit" disabled={ocupado} aria-disabled={ocupado}>{estado ?? 'Guardar documento'}</button>
+      <button className={`et-btn et-btn--secondary${ocupado ? ' is-cargando' : ''}`} type="submit" disabled={ocupado} aria-disabled={ocupado}>{estado ?? 'Guardar documento'}</button>
     </form>
   );
 }

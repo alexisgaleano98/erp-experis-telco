@@ -1,4 +1,6 @@
+import { Suspense } from 'react';
 import Nav from '@/components/Nav';
+import { IndicadorCarga } from '@/components/IndicadorCarga';
 import { getPerfil, ROLES, tiene } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
 
@@ -24,6 +26,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="app">
       <Nav nombre={perfil.nombre ?? perfil.email} rol={rol} pendientes={pendientes ?? 0} renovaciones={renovaciones ?? 0} esAdmin={perfil.roles.includes('admin')} puedeConfigurar={tiene(perfil, 'administracion')} notificaciones={notifs ?? []} />
       <main className="et-main">{children}</main>
+      <Suspense fallback={null}><IndicadorCarga marca={Date.now()} /></Suspense>
     </div>
   );
 }

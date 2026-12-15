@@ -80,7 +80,7 @@ export function GuardarTodo({ action, filtros = '', marca }: { action: (form: Fo
   };
 
   return (
-    <form action={action} onSubmit={preparar} className={`et-guardar-todo${sucias ? ' is-activa' : ''}`} aria-live="polite">
+    <form action={action} onSubmit={preparar} data-carga-propia className={`et-guardar-todo${sucias ? ' is-activa' : ''}`} aria-live="polite">
       <input type="hidden" name="filas" ref={filasRef} />
       <input type="hidden" name="filtros" value={filtros} />
       <span className="et-guardar-todo__txt">
@@ -95,7 +95,7 @@ export function GuardarTodo({ action, filtros = '', marca }: { action: (form: Fo
 function Boton({ n }: { n: number }) {
   const { pending } = useFormStatus();
   return (
-    <button className="et-btn et-btn--primary et-btn--sm" type="submit" disabled={!n || pending}>
+    <button className={`et-btn et-btn--primary et-btn--sm${pending ? ' is-cargando' : ''}`} type="submit" disabled={!n || pending}>
       {pending ? 'Guardando…' : `Guardar todo${n ? ` (${n})` : ''}`}
     </button>
   );

@@ -48,13 +48,13 @@ export function ImportarPlanilla() {
 
   const pct = avance ? Math.round((avance.hechas / avance.total) * 100) : 0;
   return (
-    <form onSubmit={enviar} className="et-card stack" style={{ gap: 12 }}>
+    <form onSubmit={enviar} data-carga-propia className="et-card stack" style={{ gap: 12 }}>
       <div><div className="et-eyebrow">Importar planilla</div><h2 className="et-card__title" style={{ marginTop: 4 }}>Cargar personal y vencimientos desde un CSV</h2></div>
       <p className="muted small" style={{ margin: 0 }}>Columnas: nombre, cargo, cuadrilla, telefono, legajo, ingreso, y una columna por documento con la fecha de vencimiento (DNI, Apto médico, Constancia de EPP, Capacitación en altura, Planilla de torrista). Si la persona ya existe, se actualiza. Los vencimientos quedan marcados “Importado: revisar”.</p>
       {resultado && <div className={`flash flash--${resultado.error ? 'error' : 'ok'}`} role="status">{resultado.error ?? resultado.ok}</div>}
       <div className="inline">
         <input type="file" name="csv" accept=".csv,text/csv" required disabled={ocupado} />
-        <button className="et-btn et-btn--secondary" type="submit" disabled={ocupado} aria-disabled={ocupado}>{ocupado ? 'Importando…' : 'Importar'}</button>
+        <button className={`et-btn et-btn--secondary${ocupado ? ' is-cargando' : ''}`} type="submit" disabled={ocupado} aria-disabled={ocupado}>{ocupado ? 'Importando…' : 'Importar'}</button>
       </div>
       {avance && (
         <div className="stack" style={{ gap: 4 }} role="status" aria-live="polite">
