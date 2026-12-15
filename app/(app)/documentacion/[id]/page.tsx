@@ -49,6 +49,34 @@ async function cargar(form: FormData) {
   volver(`/documentacion/${pid}`, { ok: 'Documento cargado.' });
 }
 
+/** Marca un documento como "No aplica" para esta persona (ej.: no maneja → sin licencia de conducir). */
+async function marcarNA(form: FormData) {
+  'use server';
+  const pid = String(form.get('pid'));
+  const tipo = Number(form.get('tipo'));
+  const nombre = String(form.get('tipo_nombre') || 'documento');
+  const sb = await supabaseServer();
+  const { error } = await sb.from('documentos_no_aplica').insert({ personal_id: pid, tipo_id: tipo, motivo: String(form.get('motivo') || '').trim() || null });
+  if (error && error.code !== '23505') volver(`/documentacion/${pid}`, { error: error.code === '42501' ? 'No tenés permiso para marcar ese documento como N/A.' : errorTexto(error) });
+  const { data: p } = await sb.from('personal').select('nombre').eq('id', pid).maybeSingle();
+  await sb.rpc('auditar', { p_accion: 'marcó N/A', p_entidad: 'documentación', p_entidad_id: `${p?.nombre ?? pid} · ${nombre}`, p_detalle: {} });
+  volver(`/documentacion/${pid}`, { ok: `${nombre}: marcado como N/A. Ya no se le exige ni bloquea.` });
+}
+
+async function quitarNA(form: FormData) {
+  'use server';
+  const pid = String(form.get('pid'));
+  const tipo = Number(form.get('tipo'));
+  const nombre = String(form.get('tipo_nombre') || 'documento');
+  const sb = await supabaseServer();
+  const { error, count } = await sb.from('documentos_no_aplica').delete({ count: 'exact' }).eq('personal_id', pid).eq('tipo_id', tipo);
+  if (error) volver(`/documentacion/${pid}`, { error: errorTexto(error) });
+  if (!count) volver(`/documentacion/${pid}`, { error: 'No tenés permiso para quitar el N/A de ese documento.' });
+  const { data: p } = await sb.from('personal').select('nombre').eq('id', pid).maybeSingle();
+  await sb.rpc('auditar', { p_accion: 'quitó N/A', p_entidad: 'documentación', p_entidad_id: `${p?.nombre ?? pid} · ${nombre}`, p_detalle: {} });
+  volver(`/documentacion/${pid}`, { ok: `${nombre}: se le vuelve a exigir.` });
+}
+
 function sumarMeses(iso: string, meses: number) {
   const d = new Date(iso + 'T12:00:00');
   d.setMonth(d.getMonth() + meses);
@@ -56,6 +84,7 @@ function sumarMeses(iso: string, meses: number) {
 }
 
 type Estado = { tipo_id: number; tipo: string; orden: number; vence: string | null; emitido: string | null; dias: number | null; condicion: string; archivo_path: string | null; rol_validador: Rol; bloquea: boolean };
+type NA = { tipo_id: number; motivo: string | null; creado_en: string; tipos_documento: { nombre: string; rol_validador: Rol; orden: number; activo: boolean; aplica_a_cargos: string[] | null } };
 type Doc = { id: number; tipo_id: number; estado: string; origen: string; emitido: string | null; vence: string | null; archivo_path: string | null; observacion: string | null; creado_en: string; validado_en: string | null; tipos_documento: { nombre: string; vigencia_meses: number | null; rol_validador: Rol } };
 
 export default async function Ficha({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; error?: string }> }) {
@@ -63,10 +92,11 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
   const { id } = await params;
   const q = await searchParams;
   const sb = await supabaseServer();
-  const [{ data: p }, { data: estados }, { data: docs }] = await Promise.all([
+  const [{ data: p }, { data: estados }, { data: docs }, { data: noAplica }] = await Promise.all([
     sb.from('personal').select('*,cuadrillas(nombre)').eq('id', id).maybeSingle(),
     sb.from('v_doc_estado').select('*').eq('personal_id', id).order('orden'),
     sb.from('documentos').select('*,tipos_documento(nombre,vigencia_meses,rol_validador)').eq('personal_id', id).order('creado_en', { ascending: false }),
+    sb.from('documentos_no_aplica').select('tipo_id,motivo,creado_en,tipos_documento(nombre,rol_validador,orden,activo,aplica_a_cargos)').eq('personal_id', id),
   ]);
   if (!p) notFound();
   const est = (estados ?? []) as Estado[];
@@ -77,6 +107,11 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
   const bloqueos = est.filter((e) => e.bloquea && (e.condicion === 'vencido' || e.condicion === 'sin_dato'));
   const hoy = new Date().toISOString().slice(0, 10);
   const tiposCargables = est.filter((e) => tiene(perfil, e.rol_validador));
+  const puedeNA = (rol: Rol) => tiene(perfil, rol, 'administracion');
+  // Solo los N/A de documentos que hoy se le exigirían por su cargo (si cambia de cargo, el resto no se muestra).
+  const na = ((noAplica ?? []) as unknown as NA[])
+    .filter((n) => n.tipos_documento?.activo && (!n.tipos_documento.aplica_a_cargos || n.tipos_documento.aplica_a_cargos.includes(p.cargo)))
+    .sort((a, b) => a.tipos_documento.orden - b.tipos_documento.orden);
 
   return (
     <>
@@ -99,7 +134,7 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
             <div className="et-card__head" style={{ padding: 16, marginBottom: 0 }}><h2 className="et-card__title">Documentos</h2></div>
             <div className="et-table-wrap" style={{ border: 0 }}>
               <table className="et-table">
-                <thead><tr><th>Documento</th><th>Vencimiento</th><th>Estado</th><th>Archivo</th></tr></thead>
+                <thead><tr><th>Documento</th><th>Vencimiento</th><th>Estado</th><th>Archivo</th><th></th></tr></thead>
                 <tbody>
                   {est.map((e) => {
                     const c = CONDICION_DOC[e.condicion];
@@ -110,9 +145,29 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
                         <td><div className={`et-expiry et-expiry--${c.tono}`}><span className="et-expiry__date">{e.vence ? fecha(e.vence) : '—'}</span><span className="et-expiry__left">{diasTexto(e.dias, e.condicion)}</span></div></td>
                         <td><Badge tono={c.tono}>{c.label}</Badge></td>
                         <td>{vigente && links.get(vigente.id) ? <a href={links.get(vigente.id)} target="_blank" rel="noreferrer">Ver archivo</a> : <span className="muted">—</span>}</td>
+                        <td style={{ textAlign: 'right' }}>{puedeNA(e.rol_validador) && (
+                          <form action={marcarNA}>
+                            <input type="hidden" name="pid" value={id} /><input type="hidden" name="tipo" value={e.tipo_id} /><input type="hidden" name="tipo_nombre" value={e.tipo} />
+                            <button className="et-btn et-btn--ghost et-btn--sm" type="submit" title="No corresponde para esta persona: deja de exigirse y no bloquea">Marcar N/A</button>
+                          </form>
+                        )}</td>
                       </tr>
                     );
                   })}
+                  {na.map((n) => (
+                    <tr key={`na-${n.tipo_id}`} style={{ opacity: 0.7 }}>
+                      <td style={{ fontWeight: 600 }}>{n.tipos_documento.nombre}</td>
+                      <td className="muted">—</td>
+                      <td><Badge tono="neutral">N/A</Badge></td>
+                      <td className="muted small">No corresponde · desde {fecha(n.creado_en)}</td>
+                      <td style={{ textAlign: 'right' }}>{puedeNA(n.tipos_documento.rol_validador) && (
+                        <form action={quitarNA}>
+                          <input type="hidden" name="pid" value={id} /><input type="hidden" name="tipo" value={n.tipo_id} /><input type="hidden" name="tipo_nombre" value={n.tipos_documento.nombre} />
+                          <button className="et-btn et-btn--ghost et-btn--sm" type="submit">Quitar N/A</button>
+                        </form>
+                      )}</td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
