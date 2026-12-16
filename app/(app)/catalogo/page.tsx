@@ -3,6 +3,7 @@ import { supabaseServer } from '@/lib/supabase/server';
 import { errorTexto, volver } from '@/lib/acciones';
 import { Badge, Flash, PageHead } from '@/components/ui';
 import { GuardarTodo } from '@/components/GuardarTodo';
+import { BotonEliminar } from '@/components/BotonEliminar';
 import { filasDe } from '@/lib/filas';
 
 const talles = (v: FormDataEntryValue | null) => String(v || '').split(',').map((t) => t.trim().toUpperCase()).filter(Boolean);
@@ -45,6 +46,28 @@ async function guardarTodo(form: FormData) {
   volver('/catalogo', { ok: hecho });
 }
 
+/** Elimina un ítem del catálogo. Si ya figura en alguna solicitud, no se puede borrar y queda inactivo (deja de aparecer en el bot). */
+async function eliminar(form: FormData) {
+  'use server';
+  const perfil = await getPerfil();
+  if (!tiene(perfil, 'deposito')) volver('/catalogo', { error: 'No tenés permiso para eliminar ítems.' });
+  const id = Number(form.get('id'));
+  const sb = await supabaseServer();
+  const { data: it } = await sb.from('catalogo_items').select('nombre').eq('id', id).maybeSingle();
+  if (!it) volver('/catalogo', { error: 'Ese ítem ya no existe.' });
+  const { error } = await sb.from('catalogo_items').delete().eq('id', id);
+  if (error) {
+    if (error.code === '23503') {
+      await sb.from('catalogo_items').update({ activo: false }).eq('id', id);
+      await sb.rpc('auditar', { p_accion: 'desactivó ítem', p_entidad: 'catálogo', p_entidad_id: it!.nombre, p_detalle: {} });
+      volver('/catalogo', { ok: `“${it!.nombre}” ya figura en solicitudes, así que no se puede borrar: lo dejé inactivo y ya no aparece en el bot.` });
+    }
+    volver('/catalogo', { error: errorTexto(error) });
+  }
+  await sb.rpc('auditar', { p_accion: 'eliminó ítem', p_entidad: 'catálogo', p_entidad_id: it!.nombre, p_detalle: {} });
+  volver('/catalogo', { ok: `“${it!.nombre}” eliminado.` });
+}
+
 async function crear(form: FormData) {
   'use server';
   const sb = await supabaseServer();
@@ -84,7 +107,7 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
                     <td className="is-num"><input form={`f${i.id}`} className="et-input" name="minimo" type="number" min={0} defaultValue={i.stock_minimo} style={{ height: 32, width: 72, textAlign: 'right' }} aria-label="Mínimo" /></td>
                     <td><input form={`f${i.id}`} className="et-input" name="ubicacion" defaultValue={i.ubicacion ?? ''} style={{ height: 32, width: 120 }} aria-label="Ubicación" /></td>
                     <td><input form={`f${i.id}`} type="checkbox" name="activo" defaultChecked={i.activo} aria-label="Activo" /></td>
-                    <td><form id={`f${i.id}`} data-fila={i.id} action={guardar}><input type="hidden" name="id" value={i.id} /><input type="hidden" name="nombre" value={i.nombre} /><button className="et-btn et-btn--secondary et-btn--sm" type="submit">Guardar</button></form></td>
+                    <td><div className="inline" style={{ gap: 6, flexWrap: 'nowrap' }}><form id={`f${i.id}`} data-fila={i.id} action={guardar}><input type="hidden" name="id" value={i.id} /><input type="hidden" name="nombre" value={i.nombre} /><button className="et-btn et-btn--secondary et-btn--sm" type="submit">Guardar</button></form><BotonEliminar id={i.id} nombre={i.nombre} action={eliminar} mensaje={`¿Eliminar “${i.nombre}” del catálogo?\n\nNo se puede deshacer. Si ya se pidió en alguna solicitud, en vez de borrarlo lo dejo inactivo para no perder el historial.\n\nSi solo querés que no aparezca en el bot, alcanza con destildar "Activo" y guardar.`} /></div></td>
                   </>
                 ) : (
                   <><td>{i.talles.join(', ') || '—'}</td><td className="is-num">{i.stock}</td><td className="is-num">{i.stock_minimo}</td><td>{i.ubicacion ?? '—'}</td><td>{i.activo ? 'Sí' : 'No'}</td><td /></>
