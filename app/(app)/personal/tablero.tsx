@@ -3,6 +3,7 @@ import { getPerfil, tiene } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
 import { errorTexto, volver } from '@/lib/acciones';
 import { Badge } from '@/components/ui';
+import { estadoDe, revisarComposicion, enLista, NOMBRE_CARGO } from '@/lib/cuadrillas';
 
 /** Vista "Cuadrillas" de Personal: una tarjeta por cuadrilla, agrupadas por proyecto, con su estado. */
 
@@ -44,18 +45,6 @@ async function mover(form: FormData) {
   volver(vuelta, { ok: destino ? `${p!.nombre} pasó a ${c!.nombre}.` : `${p!.nombre} quedó sin cuadrilla.` });
 }
 
-type Estado = { tono: 'ok' | 'warn' | 'crit' | 'neutral'; texto: string };
-
-function estadoDe(miembros: Persona[], bloqueado: Map<string, boolean>): Estado {
-  if (!miembros.length) return { tono: 'neutral', texto: 'Vacía' };
-  const tls = miembros.filter((m) => m.cargo === 'T. Leader');
-  if (!tls.length) return { tono: 'crit', texto: 'Sin team leader' };
-  const bloq = miembros.filter((m) => bloqueado.get(m.id)).length;
-  if (bloq) return { tono: 'crit', texto: `${bloq} con doc. vencida` };
-  if (tls.every((t) => !t.telefono_whatsapp)) return { tono: 'warn', texto: 'TL sin celular' };
-  return { tono: 'ok', texto: 'En orden' };
-}
-
 /** Desplegable "pasar a…" con las cuadrillas agrupadas por proyecto. */
 function OpcionesDestino({ cuadrillas, proyectos, excluir, conSin }: { cuadrillas: Cuadrilla[]; proyectos: Proyecto[]; excluir?: number | null; conSin?: boolean }) {
   const activas = cuadrillas.filter((c) => c.activa && c.id !== excluir);
@@ -93,7 +82,8 @@ export async function TableroCuadrillas({ editar }: { editar?: string }) {
   const libres = personas.filter((p) => !p.cuadrilla_id || !existe.has(p.cuadrilla_id));
   // Se muestran las activas y las inactivas que todavía tienen gente (para que no queden escondidas).
   const visibles = cuadrillas.filter((c) => c.activa || (miembrosDe.get(c.id)?.length ?? 0) > 0);
-  const estados = new Map(visibles.map((c) => [c.id, estadoDe(miembrosDe.get(c.id) ?? [], bloqueado)]));
+  const nombreProyecto = new Map(proyectos.map((pr) => [pr.id, pr.nombre]));
+  const estados = new Map(visibles.map((c) => [c.id, estadoDe(miembrosDe.get(c.id) ?? [], bloqueado, c.proyecto_id ? nombreProyecto.get(c.proyecto_id) : undefined)]));
   const enOrden = visibles.filter((c) => estados.get(c.id)!.tono === 'ok').length;
   const conAlertas = visibles.filter((c) => ['crit', 'warn'].includes(estados.get(c.id)!.tono)).length;
 
@@ -109,8 +99,8 @@ export async function TableroCuadrillas({ editar }: { editar?: string }) {
     <>
       <div className="grid-kpi" style={{ marginBottom: 8 }}>
         <div className="et-kpi"><div className="et-kpi__label">Cuadrillas activas</div><div className="et-kpi__value">{visibles.filter((c) => c.activa).length}</div><div className="et-kpi__foot">{personas.length - libres.length} personas asignadas</div></div>
-        <div className="et-kpi et-kpi--ok"><div className="et-kpi__label">En orden</div><div className="et-kpi__value">{enOrden}</div><div className="et-kpi__foot">Con TL y documentación al día</div></div>
-        <div className={`et-kpi ${conAlertas ? 'et-kpi--crit' : ''}`}><div className="et-kpi__label">Con alertas</div><div className="et-kpi__value" style={conAlertas ? { color: 'var(--status-crit)' } : undefined}>{conAlertas}</div><div className="et-kpi__foot">Sin TL, doc. vencida o TL sin celular</div></div>
+        <div className="et-kpi et-kpi--ok"><div className="et-kpi__label">Completas / en orden</div><div className="et-kpi__value">{enOrden}</div><div className="et-kpi__foot">Gente justa y documentación al día</div></div>
+        <div className={`et-kpi ${conAlertas ? 'et-kpi--crit' : ''}`}><div className="et-kpi__label">Con alertas</div><div className="et-kpi__value" style={conAlertas ? { color: 'var(--status-crit)' } : undefined}>{conAlertas}</div><div className="et-kpi__foot">Falta o sobra gente, doc. vencida o TL sin celular</div></div>
         <div className={`et-kpi ${libres.length ? 'et-kpi--warn' : ''}`}><div className="et-kpi__label">Personas sin cuadrilla</div><div className="et-kpi__value">{libres.length}</div><div className="et-kpi__foot">Activas, sin asignar</div></div>
       </div>
 
@@ -181,6 +171,7 @@ export async function TableroCuadrillas({ editar }: { editar?: string }) {
                 <div className="et-eyebrow">{proyectos.find((pr) => pr.id === abierta.proyecto_id)?.nombre ?? 'Sin proyecto'} · Cuadrilla</div>
                 <h2>{abierta.nombre}</h2>
                 <Badge tono={estados.get(abierta.id)!.tono}>{estados.get(abierta.id)!.texto}</Badge>
+                {(() => { const comp = revisarComposicion(miembrosAbierta, abierta.proyecto_id ? nombreProyecto.get(abierta.proyecto_id) : undefined); return comp ? <div className="muted small" style={{ marginTop: 8 }}>Se arma con {enLista(Object.entries(comp.regla).map(([c, n]) => `${n} ${NOMBRE_CARGO[c] ?? c}`))}.</div> : null; })()}
               </div>
               <Link href="/personal" scroll={false} className="et-btn et-btn--ghost et-btn--sm" aria-label="Cerrar">✕</Link>
             </div>
