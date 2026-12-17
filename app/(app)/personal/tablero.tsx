@@ -3,6 +3,7 @@ import { getPerfil, tiene } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
 import { errorTexto, volver } from '@/lib/acciones';
 import { Badge } from '@/components/ui';
+import { conLicenciaVigente, verPatente } from '@/lib/vehiculos';
 import { estadoDe, revisarComposicion, enLista, NOMBRE_CARGO } from '@/lib/cuadrillas';
 
 /** Vista "Cuadrillas" de Personal: una tarjeta por cuadrilla, agrupadas por proyecto, con su estado. */
@@ -65,12 +66,19 @@ export async function TableroCuadrillas({ editar }: { editar?: string }) {
   const perfil = await getPerfil();
   const puede = tiene(perfil, 'administracion');
   const sb = await supabaseServer();
-  const [{ data: gente }, { data: cuadRaw }, { data: hab }, { data: proyRaw }] = await Promise.all([
+  const [{ data: gente }, { data: cuadRaw }, { data: hab }, { data: proyRaw }, { data: vehRaw }, { data: docs }] = await Promise.all([
     sb.from('personal').select('id,nombre,cargo,cuadrilla_id,telefono_whatsapp,activo').eq('activo', true),
     sb.from('cuadrillas').select('id,nombre,activa,proyecto_id').order('nombre'),
     sb.from('v_personal_habilitacion').select('personal_id,bloqueado'),
     sb.from('proyectos').select('id,nombre').order('orden').order('nombre'),
+    // Si la tabla de vehículos todavía no existe, esto vuelve vacío y el tablero sigue andando.
+    sb.from('vehiculos').select('id,patente,cuadrilla_id,estado').eq('activo', true),
+    sb.from('v_doc_estado').select('personal_id,tipo,condicion'),
   ]);
+  const vehiculoDe = new Map(((vehRaw ?? []) as { id: number; patente: string; cuadrilla_id: number | null; estado: string }[]).filter((v) => v.cuadrilla_id).map((v) => [v.cuadrilla_id!, v]));
+  const docsLista = (docs ?? []) as { personal_id: string; tipo: string; condicion: string }[];
+  const licencia = conLicenciaVigente(docsLista);
+  const controlaLicencias = docsLista.some((d) => /licencia|conducir/i.test(d.tipo));
   const personas = ((gente ?? []) as Persona[]).sort(porCargo);
   const cuadrillas = (cuadRaw ?? []) as Cuadrilla[];
   const proyectos = (proyRaw ?? []) as Proyecto[];
@@ -130,6 +138,17 @@ export async function TableroCuadrillas({ editar }: { editar?: string }) {
                     ))}
                     {!ms.length && <li className="muted">Sin integrantes</li>}
                   </ul>
+                  {(() => {
+                    const v = vehiculoDe.get(c.id);
+                    const sinConductor = controlaLicencias && ms.length > 0 && !ms.some((m) => licencia.has(m.id));
+                    if (!v && !sinConductor) return null;
+                    return (
+                      <div className={'cq-veh' + (sinConductor || (v && v.estado !== 'operativo') ? ' cq-veh--alerta' : '')}>
+                        {v ? <Link href={`/vehiculos/${v.id}`} className="veh-chapa">{verPatente(v.patente)}</Link> : <span>Sin vehículo</span>}
+                        <span>{sinConductor ? 'Nadie con licencia vigente' : v && v.estado === 'en_taller' ? 'En taller' : v && v.estado === 'fuera_de_servicio' ? 'Fuera de servicio' : ''}</span>
+                      </div>
+                    );
+                  })()}
                   <footer className="cq-card__foot">
                     <span className="muted">{ms.length} persona{ms.length === 1 ? '' : 's'}</span>
                     {puede && <Link href={`/personal?editar=${c.id}`} scroll={false}>Editar ›</Link>}

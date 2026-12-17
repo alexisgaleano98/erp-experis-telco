@@ -268,3 +268,11 @@ a.et-bell__title:hover { text-decoration: underline; }
 .cq-row__who small { font-size: 11px; }
 .cq-drawer__add { margin-top: var(--space-4); }
 .cq-drawer__foot { padding: var(--space-3) var(--space-6); border-top: 1px solid var(--border); }
+
+/* Vehículos */
+.veh-chapa { display: inline-block; font-family: var(--font-mono); font-weight: 700; font-size: 12px; letter-spacing: .06em; background: var(--surface-card); color: var(--ink); border: 1px solid var(--border-strong); border-radius: var(--radius-md); padding: 2px 8px; white-space: nowrap; }
+.veh-chapa--lg { font-size: 18px; padding: 4px 12px; }
+.et-input.veh-pat { height: 32px; width: 110px; font-family: var(--font-mono); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+.cq-veh { display: flex; align-items: center; gap: 6px; margin-top: var(--space-2); font-size: 12px; color: var(--ink-muted); }
+.cq-veh a { text-decoration: none; }
+.cq-veh--alerta { color: var(--status-crit); font-weight: 600; }

@@ -12,6 +12,7 @@ import { filasDe } from '@/lib/filas';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { TableroCuadrillas } from './tablero';
 
+// No hay choferes: manejan los mismos técnicos. 'Chofer' queda solo para quien ya lo tenga cargado.
 const CARGOS = ['T. Leader', 'Torrista', 'Installer', 'Chofer', 'Otro'];
 const CLAVES_FILTRO = ['vista', 'q', 'proy', 'c', 'cargo', 'estado', 'doc'] as const;
 
@@ -157,7 +158,7 @@ export default async function Personal({ searchParams }: { searchParams: Promise
   const fila = (p?: P) => (
     <>
       <td><input form={p ? `p-${p.id}` : 'nuevo'} className="et-input" name="nombre" required defaultValue={p?.nombre} placeholder="Nombre y apellido" style={{ height: 32, minWidth: 180 }} aria-label="Nombre" /></td>
-      <td><select form={p ? `p-${p.id}` : 'nuevo'} className="et-select" name="cargo" defaultValue={p?.cargo ?? 'Installer'} style={{ height: 32 }} aria-label="Cargo">{CARGOS.map((c) => <option key={c}>{c}</option>)}</select></td>
+      <td><select form={p ? `p-${p.id}` : 'nuevo'} className="et-select" name="cargo" defaultValue={p?.cargo ?? 'Installer'} style={{ height: 32 }} aria-label="Cargo">{CARGOS.filter((c) => c !== 'Chofer' || p?.cargo === 'Chofer').map((c) => <option key={c}>{c}</option>)}</select></td>
       <td><select form={p ? `p-${p.id}` : 'nuevo'} className="et-select" name="cuadrilla" defaultValue={p?.cuadrilla_id ?? ''} style={{ height: 32 }} aria-label="Cuadrilla"><option value="">—</option>{opcionesCuadrilla(p?.cuadrilla_id)}</select></td>
       <td><input form={p ? `p-${p.id}` : 'nuevo'} className="et-input" name="telefono" defaultValue={p?.telefono_whatsapp ? `+${p.telefono_whatsapp}` : ''} placeholder="11 2345 6789" style={{ height: 32, width: 150 }} aria-label="Celular de WhatsApp" /></td>
       <td><input form={p ? `p-${p.id}` : 'nuevo'} className="et-input" name="legajo" defaultValue={p?.legajo ?? ''} style={{ height: 32, width: 100 }} aria-label="Legajo" /></td>
@@ -176,7 +177,7 @@ export default async function Personal({ searchParams }: { searchParams: Promise
         selects={[
           { name: 'proy', label: 'Proyecto', opciones: [...(proyectos ?? []).map((pr) => ({ value: String(pr.id), label: pr.nombre })), { value: 'sin', label: 'Sin proyecto' }] },
           { name: 'c', label: 'Cuadrilla', opciones: [...(cuadrillas ?? []).filter((c) => (c.activa || todas.some((p) => p.cuadrilla_id === c.id)) && (!q.proy || String(c.proyecto_id ?? 'sin') === q.proy)).map((c) => ({ value: String(c.id), label: c.nombre })), { value: 'sin', label: 'Sin cuadrilla' }] },
-          { name: 'cargo', label: 'Cargo', opciones: CARGOS.map((c) => ({ value: c, label: c })) },
+          { name: 'cargo', label: 'Cargo', opciones: CARGOS.filter((c) => c !== 'Chofer' || todas.some((p) => p.cargo === 'Chofer')).map((c) => ({ value: c, label: c })) },
           { name: 'estado', label: 'Estado', opciones: [{ value: 'activos', label: 'Activos' }, { value: 'inactivos', label: 'Inactivos' }] },
           { name: 'doc', label: 'Documentación', opciones: [{ value: 'habilitados', label: 'Habilitados' }, { value: 'bloqueados', label: 'Bloqueados' }] },
         ]}
