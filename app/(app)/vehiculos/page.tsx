@@ -5,6 +5,7 @@ import { errorTexto, volver } from '@/lib/acciones';
 import { Badge, Flash, PageHead } from '@/components/ui';
 import { ESTADOS_VEHICULO, conLicenciaVigente, esLicencia, normalizarPatente, verPatente } from '@/lib/vehiculos';
 import { fecha } from '@/lib/format';
+import { CuadrillaResponsable, type GrupoCuadrillas, type MiembroCuadrilla } from '@/components/CuadrillaResponsable';
 
 type Vehiculo = { id: number; patente: string; descripcion: string | null; rentadora: string | null; cuadrilla_id: number | null; asignado_desde: string | null; estado: string; activo: boolean; responsable_id: string | null };
 type Cuadrilla = { id: number; nombre: string; activa: boolean; proyecto_id: number | null };
@@ -98,14 +99,19 @@ export default async function Vehiculos({ searchParams }: { searchParams: Promis
   };
   const conProblema = activos.map((v) => ({ v, pr: problemaResponsable(v) })).filter((x) => x.pr);
 
-  const opcionesCuadrilla = (actual: number | null) => {
+  // Datos para el desplegable de cuadrilla con vista previa de su gente.
+  const vehiculoDeCuadrilla = new Map(activos.filter((v) => v.cuadrilla_id).map((v) => [v.cuadrilla_id!, v]));
+  const gruposPara = (actual: number | null): GrupoCuadrillas[] => {
     const visibles = cuadrillas.filter((c) => c.activa || c.id === actual);
-    const grupos = [
-      ...(proyectos ?? []).map((pr) => ({ key: String(pr.id), label: pr.nombre, items: visibles.filter((c) => c.proyecto_id === pr.id) })),
-      { key: 'sin', label: 'Sin proyecto', items: visibles.filter((c) => !c.proyecto_id || !(proyectos ?? []).some((pr) => pr.id === c.proyecto_id)) },
+    const item = (c: Cuadrilla) => ({ id: c.id, nombre: c.nombre, vehiculo: vehiculoDeCuadrilla.has(c.id) ? verPatente(vehiculoDeCuadrilla.get(c.id)!.patente) : null, vehiculoId: vehiculoDeCuadrilla.get(c.id)?.id ?? null });
+    return [
+      ...(proyectos ?? []).map((pr) => ({ label: pr.nombre, items: visibles.filter((c) => c.proyecto_id === pr.id).map(item) })),
+      { label: 'Sin proyecto', items: visibles.filter((c) => !c.proyecto_id || !(proyectos ?? []).some((pr) => pr.id === c.proyecto_id)).map(item) },
     ].filter((g) => g.items.length);
-    return grupos.map((g) => <optgroup key={g.key} label={g.label}>{g.items.map((c) => <option key={c.id} value={c.id}>{c.nombre}{conVehiculo.has(c.id) && c.id !== actual ? ' (ya tiene)' : ''}</option>)}</optgroup>);
   };
+  const miembrosPorCuadrilla: Record<string, MiembroCuadrilla[]> = {};
+  for (const p of personas) if (p.cuadrilla_id) (miembrosPorCuadrilla[String(p.cuadrilla_id)] ??= []).push({ id: p.id, nombre: p.nombre, cargo: p.cargo, licencia: habilitados.has(p.id) });
+  const avisoDe = (v: Vehiculo) => { const pr = problemaResponsable(v); return pr && pr.tono === 'warn' ? pr.texto : null; };
 
   const botonHistorial = (v: Vehiculo) => (
     <Link className="et-btn et-btn--ghost et-btn--sm" href={`/vehiculos/${v.id}`} title={abiertasDe.get(v.id) ? `${abiertasDe.get(v.id)} novedad(es) abierta(s)` : undefined}>
@@ -178,8 +184,7 @@ export default async function Vehiculos({ searchParams }: { searchParams: Promis
               <tr key={v.id}>
                 <td><input form={`v-${v.id}`} className="et-input veh-pat" name="patente" required defaultValue={verPatente(v.patente)} aria-label="Patente" /></td>
                 <td><input form={`v-${v.id}`} className="et-input" name="descripcion" defaultValue={v.descripcion ?? ''} placeholder="Marca y modelo" style={{ height: 30, width: 150, display: 'block' }} aria-label="Vehículo" /><input form={`v-${v.id}`} className="et-input" name="rentadora" defaultValue={v.rentadora ?? ''} placeholder="Rentadora" style={{ height: 26, width: 150, marginTop: 4, fontSize: 12, display: 'block' }} aria-label="Rentadora" /></td>
-                <td><select form={`v-${v.id}`} className="et-select" name="cuadrilla" defaultValue={v.cuadrilla_id ?? ''} style={{ height: 32, width: 130 }} aria-label="Cuadrilla"><option value="">— Sin cuadrilla</option>{opcionesCuadrilla(v.cuadrilla_id)}</select>{v.asignado_desde && <div className="muted small">desde {fecha(v.asignado_desde)}</div>}</td>
-                <td style={{ whiteSpace: 'normal', minWidth: 150 }}>{celdaResponsable(v, true)}</td>
+                <CuadrillaResponsable form={`v-${v.id}`} vehiculoId={v.id} grupos={gruposPara(v.cuadrilla_id)} miembros={miembrosPorCuadrilla} cuadrillaInicial={v.cuadrilla_id} responsableInicial={v.responsable_id && persona.get(v.responsable_id)?.cuadrilla_id === v.cuadrilla_id ? v.responsable_id : null} desde={v.asignado_desde ? fecha(v.asignado_desde) : null} avisoInicial={avisoDe(v)} controlaLicencias={hayTipoLicencia} />
                 <td><select form={`v-${v.id}`} className="et-select" name="estado" defaultValue={v.estado} style={{ height: 32, width: 140 }} aria-label="Estado">{Object.entries(ESTADOS_VEHICULO).map(([k, e]) => <option key={k} value={k}>{e.label}</option>)}</select></td>
                 <td><div className="inline" style={{ gap: 6, flexWrap: 'nowrap' }}><form id={`v-${v.id}`} action={guardar}><input type="hidden" name="id" value={v.id} /><button className="et-btn et-btn--secondary et-btn--sm" type="submit">Guardar</button></form>{botonHistorial(v)}</div></td>
               </tr>
@@ -198,8 +203,7 @@ export default async function Vehiculos({ searchParams }: { searchParams: Promis
               <tr style={{ background: 'var(--surface-page)' }}>
                 <td><input form="nuevo" className="et-input veh-pat" name="patente" required placeholder="AE 123 KD" aria-label="Patente" /></td>
                 <td><input form="nuevo" className="et-input" name="descripcion" placeholder="Marca y modelo" style={{ height: 30, width: 150, display: 'block' }} aria-label="Vehículo" /><input form="nuevo" className="et-input" name="rentadora" placeholder="Rentadora" style={{ height: 26, width: 150, marginTop: 4, fontSize: 12, display: 'block' }} aria-label="Rentadora" /></td>
-                <td><select form="nuevo" className="et-select" name="cuadrilla" defaultValue="" style={{ height: 32, width: 130 }} aria-label="Cuadrilla"><option value="">— Sin cuadrilla</option>{opcionesCuadrilla(null)}</select></td>
-                <td className="muted small" style={{ whiteSpace: 'normal' }}>Lo maneja el TL; después lo podés cambiar</td>
+                <CuadrillaResponsable form="nuevo" vehiculoId={null} grupos={gruposPara(null)} miembros={miembrosPorCuadrilla} cuadrillaInicial={null} responsableInicial={null} desde={null} avisoInicial={null} controlaLicencias={hayTipoLicencia} />
                 <td><select form="nuevo" className="et-select" name="estado" defaultValue="operativo" style={{ height: 32, width: 140 }} aria-label="Estado">{Object.entries(ESTADOS_VEHICULO).map(([k, e]) => <option key={k} value={k}>{e.label}</option>)}</select></td>
                 <td><form id="nuevo" action={guardar}><button className="et-btn et-btn--primary et-btn--sm" type="submit">Agregar</button></form></td>
               </tr>

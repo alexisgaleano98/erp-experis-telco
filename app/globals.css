@@ -277,3 +277,6 @@ a.et-bell__title:hover { text-decoration: underline; }
 .cq-veh a { text-decoration: none; }
 .cq-veh--alerta { color: var(--status-crit); font-weight: 600; }
 .cq-veh > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.veh-equipo { display: flex; flex-direction: column; gap: 1px; margin-top: 4px; font-size: 11.5px; line-height: 15px; color: var(--ink-muted); }
+.veh-equipo b { display: inline-block; min-width: 52px; color: var(--ink); font-weight: 600; }
+.veh-lic { margin-left: 4px; font-size: 10px; font-weight: 700; color: var(--status-ok); background: var(--status-ok-bg); border-radius: var(--radius-pill); padding: 0 5px; }
