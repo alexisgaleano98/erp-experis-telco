@@ -6,7 +6,7 @@ import { Badge, Flash, PageHead } from '@/components/ui';
 import { ESTADOS_VEHICULO, conLicenciaVigente, esLicencia, normalizarPatente, verPatente } from '@/lib/vehiculos';
 import { fecha } from '@/lib/format';
 
-type Vehiculo = { id: number; patente: string; descripcion: string | null; rentadora: string | null; cuadrilla_id: number | null; asignado_desde: string | null; estado: string; activo: boolean };
+type Vehiculo = { id: number; patente: string; descripcion: string | null; rentadora: string | null; cuadrilla_id: number | null; asignado_desde: string | null; estado: string; activo: boolean; responsable_id: string | null };
 type Cuadrilla = { id: number; nombre: string; activa: boolean; proyecto_id: number | null };
 type Persona = { id: string; nombre: string; cargo: string; cuadrilla_id: number | null };
 
@@ -22,7 +22,14 @@ async function guardar(form: FormData) {
   if (!patente) volver('/vehiculos', { error: `La patente “${String(form.get('patente') || '').trim()}” no parece válida (ej. AE 123 KD o ABC 123).` });
   const cuadrilla = form.get('cuadrilla') ? Number(form.get('cuadrilla')) : null;
   const estado = String(form.get('estado') || 'operativo');
+  const elegido = String(form.get('responsable') || '') || null;
   const sb = await supabaseServer();
+  // Responsable: quien se eligió si es de esa cuadrilla; si no, el team leader de la cuadrilla.
+  let responsable: string | null = null;
+  if (cuadrilla) {
+    const { data: equipo } = await sb.from('personal').select('id,cargo,nombre').eq('cuadrilla_id', cuadrilla).eq('activo', true).order('nombre');
+    responsable = (equipo ?? []).find((p) => p.id === elegido)?.id ?? (equipo ?? []).find((p) => p.cargo === 'T. Leader')?.id ?? null;
+  }
 
   const { data: antes } = id ? await sb.from('vehiculos').select('cuadrilla_id,asignado_desde').eq('id', id).maybeSingle() : { data: null };
   const cambiaCuadrilla = (antes?.cuadrilla_id ?? null) !== cuadrilla;
@@ -36,14 +43,14 @@ async function guardar(form: FormData) {
     }
   }
   const datos = {
-    patente, cuadrilla_id: cuadrilla, estado,
+    patente, cuadrilla_id: cuadrilla, estado, responsable_id: responsable,
     descripcion: String(form.get('descripcion') || '').trim() || null,
     rentadora: String(form.get('rentadora') || '').trim() || null,
     asignado_desde: cuadrilla ? (cambiaCuadrilla ? hoy() : antes?.asignado_desde ?? hoy()) : null,
   };
   const { error } = id ? await sb.from('vehiculos').update(datos).eq('id', id) : await sb.from('vehiculos').insert(datos);
   if (error) volver('/vehiculos', { error: error.code === '23505' ? `La patente ${verPatente(patente)} ya está cargada.` : errorTexto(error) });
-  await sb.rpc('auditar', { p_accion: id ? 'editó vehículo' : 'agregó vehículo', p_entidad: 'vehiculos', p_entidad_id: patente, p_detalle: { cuadrilla_id: cuadrilla, estado } });
+  await sb.rpc('auditar', { p_accion: id ? 'editó vehículo' : 'agregó vehículo', p_entidad: 'vehiculos', p_entidad_id: patente, p_detalle: { cuadrilla_id: cuadrilla, estado, responsable_id: responsable } });
   volver('/vehiculos', { ok: (id ? `${verPatente(patente)} guardado.` : `${verPatente(patente)} agregado.`) + aviso });
 }
 
@@ -53,7 +60,7 @@ export default async function Vehiculos({ searchParams }: { searchParams: Promis
   const puede = tiene(perfil, 'administracion', 'deposito');
   const sb = await supabaseServer();
   const [{ data: vRaw }, { data: cRaw }, { data: proyectos }, { data: gente }, { data: docs }, { data: abiertas }] = await Promise.all([
-    sb.from('vehiculos').select('id,patente,descripcion,rentadora,cuadrilla_id,asignado_desde,estado,activo').order('activo', { ascending: false }).order('patente'),
+    sb.from('vehiculos').select('id,patente,descripcion,rentadora,cuadrilla_id,asignado_desde,estado,activo,responsable_id').order('activo', { ascending: false }).order('patente'),
     sb.from('cuadrillas').select('id,nombre,activa,proyecto_id').order('nombre'),
     sb.from('proyectos').select('id,nombre').order('orden').order('nombre'),
     sb.from('personal').select('id,nombre,cargo,cuadrilla_id').eq('activo', true),
@@ -79,6 +86,17 @@ export default async function Vehiculos({ searchParams }: { searchParams: Promis
   const conVehiculo = new Set(activos.map((v) => v.cuadrilla_id).filter(Boolean));
   const sinVehiculo = cuadrillasActivas.filter((c) => !conVehiculo.has(c.id));
   const noOperativos = activos.filter((v) => v.estado !== 'operativo').length;
+  const persona = new Map(personas.map((p) => [p.id, p]));
+  /** Problema con quien maneja el vehículo (null si está todo bien). */
+  const problemaResponsable = (v: Vehiculo): { tono: 'crit' | 'warn'; texto: string } | null => {
+    if (!v.cuadrilla_id) return null;
+    const r = v.responsable_id ? persona.get(v.responsable_id) : undefined;
+    if (!r) return { tono: 'warn', texto: 'Sin responsable' };
+    if (r.cuadrilla_id !== v.cuadrilla_id) return { tono: 'warn', texto: `${r.nombre} ya no está en ${nombreCuadrilla.get(v.cuadrilla_id)}` };
+    if (hayTipoLicencia && !habilitados.has(r.id)) return { tono: 'crit', texto: 'Sin licencia vigente' };
+    return null;
+  };
+  const conProblema = activos.map((v) => ({ v, pr: problemaResponsable(v) })).filter((x) => x.pr);
 
   const opcionesCuadrilla = (actual: number | null) => {
     const visibles = cuadrillas.filter((c) => c.activa || c.id === actual);
@@ -89,11 +107,30 @@ export default async function Vehiculos({ searchParams }: { searchParams: Promis
     return grupos.map((g) => <optgroup key={g.key} label={g.label}>{g.items.map((c) => <option key={c.id} value={c.id}>{c.nombre}{conVehiculo.has(c.id) && c.id !== actual ? ' (ya tiene)' : ''}</option>)}</optgroup>);
   };
 
-  const celdaConductores = (v: Vehiculo) => {
+  const botonHistorial = (v: Vehiculo) => (
+    <Link className="et-btn et-btn--ghost et-btn--sm" href={`/vehiculos/${v.id}`} title={abiertasDe.get(v.id) ? `${abiertasDe.get(v.id)} novedad(es) abierta(s)` : undefined}>
+      Historial{abiertasDe.get(v.id) ? <span className="et-nav__count" style={{ marginLeft: 4, background: 'var(--status-warn)' }}>{abiertasDe.get(v.id)}</span> : null}
+    </Link>
+  );
+
+  /** Celda "Maneja": el responsable y si puede manejar. */
+  const celdaResponsable = (v: Vehiculo, editable: boolean) => {
     if (!v.cuadrilla_id) return <span className="muted">—</span>;
-    if (!hayTipoLicencia) return <span className="muted small">Sin dato</span>;
-    const cs = conductores(v.cuadrilla_id);
-    return cs.length ? <span className="small">{cs.map((p) => p.nombre).join(', ')}</span> : <span style={{ color: 'var(--status-crit)', fontWeight: 600 }}>Nadie con licencia vigente</span>;
+    const pr = problemaResponsable(v);
+    const r = v.responsable_id ? persona.get(v.responsable_id) : undefined;
+    return (
+      <>
+        {editable ? (
+          <select form={`v-${v.id}`} className="et-select" name="responsable" defaultValue={r && r.cuadrilla_id === v.cuadrilla_id ? r.id : ''} style={{ height: 32, width: 190 }} aria-label="Quién lo maneja">
+            <option value="">{r && r.cuadrilla_id === v.cuadrilla_id ? '—' : 'Elegí quién lo maneja…'}</option>
+            {miembros(v.cuadrilla_id).sort((a, b) => (a.cargo === 'T. Leader' ? -1 : 0) - (b.cargo === 'T. Leader' ? -1 : 0) || a.nombre.localeCompare(b.nombre, 'es')).map((p) => (
+              <option key={p.id} value={p.id}>{p.nombre}{p.cargo === 'T. Leader' ? ' (TL)' : ''}{hayTipoLicencia && !habilitados.has(p.id) ? ' — sin licencia' : ''}</option>
+            ))}
+          </select>
+        ) : <span style={{ fontWeight: 600 }}>{r?.nombre ?? '—'}</span>}
+        <div className="small" style={{ color: pr ? `var(--status-${pr.tono})` : 'var(--status-ok)', fontWeight: pr ? 600 : 400 }}>{pr ? pr.texto : hayTipoLicencia ? 'Licencia vigente' : ''}</div>
+      </>
+    );
   };
 
   return (
@@ -105,13 +142,19 @@ export default async function Vehiculos({ searchParams }: { searchParams: Promis
         <div className="et-kpi"><div className="et-kpi__label">Vehículos en uso</div><div className="et-kpi__value">{activos.length}</div><div className="et-kpi__foot">{activos.filter((v) => v.cuadrilla_id).length} asignados a cuadrillas</div></div>
         <div className={`et-kpi ${noOperativos ? 'et-kpi--warn' : 'et-kpi--ok'}`}><div className="et-kpi__label">En taller o fuera de servicio</div><div className="et-kpi__value">{noOperativos}</div><div className="et-kpi__foot">{activos.length - noOperativos} operativos</div></div>
         <div className={`et-kpi ${sinVehiculo.length ? 'et-kpi--warn' : ''}`}><div className="et-kpi__label">Cuadrillas sin vehículo</div><div className="et-kpi__value">{sinVehiculo.length}</div><div className="et-kpi__foot">De {cuadrillasActivas.length} con gente</div></div>
-        <div className={`et-kpi ${sinConductor.length ? 'et-kpi--crit' : 'et-kpi--ok'}`}><div className="et-kpi__label">Sin conductor habilitado</div><div className="et-kpi__value" style={sinConductor.length ? { color: 'var(--status-crit)' } : undefined}>{hayTipoLicencia ? sinConductor.length : '—'}</div><div className="et-kpi__foot">Nadie con licencia vigente</div></div>
+        <div className={`et-kpi ${conProblema.length ? 'et-kpi--crit' : 'et-kpi--ok'}`}><div className="et-kpi__label">Responsable con problemas</div><div className="et-kpi__value" style={conProblema.length ? { color: 'var(--status-crit)' } : undefined}>{conProblema.length}</div><div className="et-kpi__foot">Sin responsable, sin licencia o cambió de cuadrilla</div></div>
       </div>
 
       {sinConductor.length > 0 && (
         <div className="et-alert et-alert--crit" style={{ marginTop: 16 }}><div>
           <div className="et-alert__title">{sinConductor.length === 1 ? `${sinConductor[0].nombre} no tiene a nadie con licencia de conducir vigente` : `${sinConductor.length} cuadrillas no tienen a nadie con licencia de conducir vigente`}</div>
           <div className="et-alert__body">{sinConductor.length > 1 && <>{sinConductor.map((c, i) => <span key={c.id}>{i ? ' · ' : ''}<Link href={`/documentacion?c=${c.id}`}>{c.nombre}</Link></span>)}. </>}<Link href={`/documentacion?c=${sinConductor[0].id}`}>Revisá la documentación</Link>: sin un conductor habilitado la cuadrilla no debería salir con el vehículo.</div>
+        </div></div>
+      )}
+      {conProblema.length > 0 && (
+        <div className={`et-alert et-alert--${conProblema.some((x) => x.pr!.tono === 'crit') ? 'crit' : 'warn'}`} style={{ marginTop: 16 }}><div>
+          <div className="et-alert__title">Revisá quién maneja {conProblema.length === 1 ? 'este vehículo' : `estos ${conProblema.length} vehículos`}</div>
+          <div className="et-alert__body">{conProblema.map(({ v, pr }, i) => <span key={v.id}>{i ? ' · ' : ''}<b>{verPatente(v.patente)}</b> ({nombreCuadrilla.get(v.cuadrilla_id!)}): {pr!.tono === 'crit' ? `${persona.get(v.responsable_id!)?.nombre} no tiene la licencia vigente` : pr!.texto === 'Sin responsable' ? 'no tiene responsable' : pr!.texto}</span>)}</div>
         </div></div>
       )}
       {!hayTipoLicencia && (
@@ -129,40 +172,35 @@ export default async function Vehiculos({ searchParams }: { searchParams: Promis
 
       <div className="et-table-wrap" style={{ marginTop: 16 }}>
         <table className="et-table">
-          <thead><tr><th>Patente</th><th>Vehículo</th><th>Rentadora</th><th>Cuadrilla</th><th>Pueden manejar</th><th>Estado</th><th>Abiertas</th><th></th></tr></thead>
+          <thead><tr><th>Patente</th><th>Vehículo · rentadora</th><th>Cuadrilla</th><th>Maneja (responsable)</th><th>Estado</th><th></th></tr></thead>
           <tbody>
             {activos.map((v) => puede ? (
               <tr key={v.id}>
                 <td><input form={`v-${v.id}`} className="et-input veh-pat" name="patente" required defaultValue={verPatente(v.patente)} aria-label="Patente" /></td>
-                <td><input form={`v-${v.id}`} className="et-input" name="descripcion" defaultValue={v.descripcion ?? ''} placeholder="Marca y modelo" style={{ height: 32, width: 150 }} aria-label="Vehículo" /></td>
-                <td><input form={`v-${v.id}`} className="et-input" name="rentadora" defaultValue={v.rentadora ?? ''} style={{ height: 32, width: 100 }} aria-label="Rentadora" /></td>
-                <td><select form={`v-${v.id}`} className="et-select" name="cuadrilla" defaultValue={v.cuadrilla_id ?? ''} style={{ height: 32 }} aria-label="Cuadrilla"><option value="">— Sin cuadrilla</option>{opcionesCuadrilla(v.cuadrilla_id)}</select>{v.asignado_desde && <div className="muted small">desde {fecha(v.asignado_desde)}</div>}</td>
-                <td style={{ whiteSpace: 'normal', minWidth: 120, maxWidth: 170 }}>{celdaConductores(v)}</td>
-                <td><select form={`v-${v.id}`} className="et-select" name="estado" defaultValue={v.estado} style={{ height: 32 }} aria-label="Estado">{Object.entries(ESTADOS_VEHICULO).map(([k, e]) => <option key={k} value={k}>{e.label}</option>)}</select></td>
-                <td>{abiertasDe.get(v.id) ? <Badge tono="warn">{abiertasDe.get(v.id)} abierta{abiertasDe.get(v.id)! > 1 ? 's' : ''}</Badge> : <span className="muted small">—</span>}</td>
-                <td><div className="inline" style={{ gap: 6, flexWrap: 'nowrap' }}><form id={`v-${v.id}`} action={guardar}><input type="hidden" name="id" value={v.id} /><button className="et-btn et-btn--secondary et-btn--sm" type="submit">Guardar</button></form><Link className="et-btn et-btn--ghost et-btn--sm" href={`/vehiculos/${v.id}`}>Historial</Link></div></td>
+                <td><input form={`v-${v.id}`} className="et-input" name="descripcion" defaultValue={v.descripcion ?? ''} placeholder="Marca y modelo" style={{ height: 30, width: 150, display: 'block' }} aria-label="Vehículo" /><input form={`v-${v.id}`} className="et-input" name="rentadora" defaultValue={v.rentadora ?? ''} placeholder="Rentadora" style={{ height: 26, width: 150, marginTop: 4, fontSize: 12, display: 'block' }} aria-label="Rentadora" /></td>
+                <td><select form={`v-${v.id}`} className="et-select" name="cuadrilla" defaultValue={v.cuadrilla_id ?? ''} style={{ height: 32, width: 130 }} aria-label="Cuadrilla"><option value="">— Sin cuadrilla</option>{opcionesCuadrilla(v.cuadrilla_id)}</select>{v.asignado_desde && <div className="muted small">desde {fecha(v.asignado_desde)}</div>}</td>
+                <td style={{ whiteSpace: 'normal', minWidth: 150 }}>{celdaResponsable(v, true)}</td>
+                <td><select form={`v-${v.id}`} className="et-select" name="estado" defaultValue={v.estado} style={{ height: 32, width: 140 }} aria-label="Estado">{Object.entries(ESTADOS_VEHICULO).map(([k, e]) => <option key={k} value={k}>{e.label}</option>)}</select></td>
+                <td><div className="inline" style={{ gap: 6, flexWrap: 'nowrap' }}><form id={`v-${v.id}`} action={guardar}><input type="hidden" name="id" value={v.id} /><button className="et-btn et-btn--secondary et-btn--sm" type="submit">Guardar</button></form>{botonHistorial(v)}</div></td>
               </tr>
             ) : (
               <tr key={v.id}>
                 <td><span className="veh-chapa">{verPatente(v.patente)}</span></td>
-                <td>{v.descripcion ?? '—'}</td><td>{v.rentadora ?? '—'}</td>
+                <td>{v.descripcion ?? '—'}<div className="muted small">{v.rentadora ?? ''}</div></td>
                 <td style={{ fontWeight: 600 }}>{v.cuadrilla_id ? nombreCuadrilla.get(v.cuadrilla_id) : '—'}{v.asignado_desde && <div className="muted small" style={{ fontWeight: 400 }}>desde {fecha(v.asignado_desde)}</div>}</td>
-                <td style={{ whiteSpace: 'normal', minWidth: 120, maxWidth: 170 }}>{celdaConductores(v)}</td>
+                <td style={{ whiteSpace: 'normal', minWidth: 150 }}>{celdaResponsable(v, false)}</td>
                 <td><Badge tono={ESTADOS_VEHICULO[v.estado]?.tono ?? 'neutral'}>{ESTADOS_VEHICULO[v.estado]?.label ?? v.estado}</Badge></td>
-                <td>{abiertasDe.get(v.id) ? <Badge tono="warn">{abiertasDe.get(v.id)} abierta{abiertasDe.get(v.id)! > 1 ? 's' : ''}</Badge> : <span className="muted small">—</span>}</td>
-                <td><Link className="et-btn et-btn--ghost et-btn--sm" href={`/vehiculos/${v.id}`}>Historial</Link></td>
+                <td>{botonHistorial(v)}</td>
               </tr>
             ))}
-            {activos.length === 0 && <tr><td colSpan={8} className="muted" style={{ textAlign: 'center', padding: 16 }}>Todavía no hay vehículos cargados.{puede ? ' Agregá el primero en la fila de abajo.' : ''}</td></tr>}
+            {activos.length === 0 && <tr><td colSpan={6} className="muted" style={{ textAlign: 'center', padding: 16 }}>Todavía no hay vehículos cargados.{puede ? ' Agregá el primero en la fila de abajo.' : ''}</td></tr>}
             {puede && (
               <tr style={{ background: 'var(--surface-page)' }}>
                 <td><input form="nuevo" className="et-input veh-pat" name="patente" required placeholder="AE 123 KD" aria-label="Patente" /></td>
-                <td><input form="nuevo" className="et-input" name="descripcion" placeholder="Marca y modelo" style={{ height: 32, width: 150 }} aria-label="Vehículo" /></td>
-                <td><input form="nuevo" className="et-input" name="rentadora" style={{ height: 32, width: 100 }} aria-label="Rentadora" /></td>
-                <td><select form="nuevo" className="et-select" name="cuadrilla" defaultValue="" style={{ height: 32 }} aria-label="Cuadrilla"><option value="">— Sin cuadrilla</option>{opcionesCuadrilla(null)}</select></td>
-                <td className="muted small">Nuevo vehículo</td>
-                <td><select form="nuevo" className="et-select" name="estado" defaultValue="operativo" style={{ height: 32 }} aria-label="Estado">{Object.entries(ESTADOS_VEHICULO).map(([k, e]) => <option key={k} value={k}>{e.label}</option>)}</select></td>
-                <td />
+                <td><input form="nuevo" className="et-input" name="descripcion" placeholder="Marca y modelo" style={{ height: 30, width: 150, display: 'block' }} aria-label="Vehículo" /><input form="nuevo" className="et-input" name="rentadora" placeholder="Rentadora" style={{ height: 26, width: 150, marginTop: 4, fontSize: 12, display: 'block' }} aria-label="Rentadora" /></td>
+                <td><select form="nuevo" className="et-select" name="cuadrilla" defaultValue="" style={{ height: 32, width: 130 }} aria-label="Cuadrilla"><option value="">— Sin cuadrilla</option>{opcionesCuadrilla(null)}</select></td>
+                <td className="muted small" style={{ whiteSpace: 'normal' }}>Lo maneja el TL; después lo podés cambiar</td>
+                <td><select form="nuevo" className="et-select" name="estado" defaultValue="operativo" style={{ height: 32, width: 140 }} aria-label="Estado">{Object.entries(ESTADOS_VEHICULO).map(([k, e]) => <option key={k} value={k}>{e.label}</option>)}</select></td>
                 <td><form id="nuevo" action={guardar}><button className="et-btn et-btn--primary et-btn--sm" type="submit">Agregar</button></form></td>
               </tr>
             )}

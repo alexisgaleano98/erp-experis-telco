@@ -69,6 +69,24 @@ async function cerrarNovedad(form: FormData) {
   volver(ruta, { ok: `Novedad cerrada.${extra}` });
 }
 
+/** Cambia quién maneja (es responsable de) el vehículo. Tiene que ser de la cuadrilla que lo tiene. */
+async function cambiarResponsable(form: FormData) {
+  'use server';
+  const vid = Number(form.get('vehiculo'));
+  const ruta = `/vehiculos/${vid}`;
+  await permiso(ruta);
+  const pid = String(form.get('responsable') || '');
+  const sb = await supabaseServer();
+  const { data: v } = await sb.from('vehiculos').select('patente,cuadrilla_id').eq('id', vid).maybeSingle();
+  if (!v) volver('/vehiculos', { error: 'Ese vehículo ya no existe.' });
+  const { data: p } = pid ? await sb.from('personal').select('nombre,cuadrilla_id').eq('id', pid).maybeSingle() : { data: null };
+  if (pid && (!p || p.cuadrilla_id !== v!.cuadrilla_id)) volver(ruta, { error: 'Tiene que ser alguien de la cuadrilla que tiene el vehículo.' });
+  const { error } = await sb.from('vehiculos').update({ responsable_id: pid || null }).eq('id', vid);
+  if (error) volver(ruta, { error: errorTexto(error) });
+  await sb.rpc('auditar', { p_accion: 'cambió responsable de vehículo', p_entidad: 'vehiculos', p_entidad_id: v!.patente, p_detalle: { responsable: p?.nombre ?? null } });
+  volver(ruta, { ok: p ? `Ahora lo maneja ${p.nombre}.` : 'El vehículo quedó sin responsable.' });
+}
+
 /** Devuelve el vehículo a la rentadora (o lo vuelve a poner en uso). */
 async function cambiarActivo(form: FormData) {
   'use server';
@@ -79,7 +97,7 @@ async function cambiarActivo(form: FormData) {
   const sb = await supabaseServer();
   const { data: v } = await sb.from('vehiculos').select('patente').eq('id', vid).maybeSingle();
   if (!v) volver('/vehiculos', { error: 'Ese vehículo ya no existe.' });
-  const { error } = await sb.from('vehiculos').update(activo ? { activo: true, estado: 'operativo' } : { activo: false, cuadrilla_id: null, asignado_desde: null }).eq('id', vid);
+  const { error } = await sb.from('vehiculos').update(activo ? { activo: true, estado: 'operativo' } : { activo: false, cuadrilla_id: null, asignado_desde: null, responsable_id: null }).eq('id', vid);
   if (error) volver(ruta, { error: errorTexto(error) });
   await sb.rpc('auditar', { p_accion: activo ? 'reactivó vehículo' : 'devolvió vehículo', p_entidad: 'vehiculos', p_entidad_id: v!.patente, p_detalle: {} });
   volver(activo ? ruta : '/vehiculos', { ok: activo ? `${verPatente(v!.patente)} vuelve a estar en uso.` : `${verPatente(v!.patente)} quedó como devuelto a la rentadora.` });
@@ -108,12 +126,14 @@ export default async function Vehiculo({ params, searchParams }: { params: Promi
   const equipo = (gente ?? []).filter((p) => v.cuadrilla_id && p.cuadrilla_id === v.cuadrilla_id);
   const abiertas = novedades.filter((n) => !n.cerrada).length;
   const estado = ESTADOS_VEHICULO[v.estado] ?? { label: v.estado, tono: 'neutral' };
+  const responsable = v.responsable_id ? (gente ?? []).find((p) => p.id === v.responsable_id) : undefined;
+  const responsableOk = !!responsable && responsable.cuadrilla_id === v.cuadrilla_id;
 
   return (
     <>
       <div className="muted small" style={{ marginBottom: 8 }}><Link href="/vehiculos">← Vehículos</Link></div>
       <PageHead eyebrow={v.activo ? 'Vehículo' : 'Vehículo · devuelto'} title={<span className="inline" style={{ gap: 12 }}><span className="veh-chapa veh-chapa--lg">{verPatente(v.patente)}</span>{v.descripcion ?? ''}</span>}
-        sub={`${v.rentadora ? `Alquilado a ${v.rentadora}` : 'Rentadora sin cargar'} · ${v.cuadrilla_id ? `${nombreCuadrilla.get(v.cuadrilla_id)} desde ${fecha(v.asignado_desde)}` : 'Sin cuadrilla'}`}>
+        sub={`${v.rentadora ? `Alquilado a ${v.rentadora}` : 'Rentadora sin cargar'} · ${v.cuadrilla_id ? `${nombreCuadrilla.get(v.cuadrilla_id)} desde ${fecha(v.asignado_desde)}` : 'Sin cuadrilla'}${responsableOk ? ` · Lo maneja ${responsable!.nombre}` : ''}`}>
         <Badge tono={estado.tono}>{estado.label}</Badge>
       </PageHead>
       <Flash ok={q.ok} error={q.error} />
@@ -132,7 +152,7 @@ export default async function Vehiculo({ params, searchParams }: { params: Promi
                       <td><Badge tono={n.tipo === 'siniestro' ? 'crit' : n.tipo === 'taller' ? 'warn' : 'neutral'}>{TIPOS_NOVEDAD[n.tipo] ?? n.tipo}</Badge></td>
                       <td>{n.cuadrilla_id ? nombreCuadrilla.get(n.cuadrilla_id) : '—'}</td>
                       <td>{n.conductor_id ? <Link href={`/documentacion/${n.conductor_id}`}>{nombrePersona.get(n.conductor_id) ?? '—'}</Link> : '—'}</td>
-                      <td style={{ whiteSpace: 'normal', minWidth: 220 }}>{n.descripcion}</td>
+                      <td style={{ whiteSpace: 'normal', minWidth: 160 }}>{n.descripcion}</td>
                       <td>{n.cerrada ? <span className="muted small">Cerrada {fecha(n.cerrada_en)}</span> : puede ? (
                         <form action={cerrarNovedad}><input type="hidden" name="vehiculo" value={vid} /><input type="hidden" name="novedad" value={n.id} /><button className="et-btn et-btn--secondary et-btn--sm" type="submit">Cerrar</button></form>
                       ) : <Badge tono="warn">Abierta</Badge>}</td>
@@ -157,7 +177,7 @@ export default async function Vehiculo({ params, searchParams }: { params: Promi
                   <input className="et-input" type="date" name="fecha" defaultValue={hoy()} /></label>
               </div>
               <label className="et-field"><span className="et-field__label">Quién manejaba</span>
-                <select className="et-select" name="conductor" defaultValue="">
+                <select className="et-select" name="conductor" defaultValue={responsableOk ? responsable!.id : ''}>
                   <option value="">No corresponde / no se sabe</option>
                   {equipo.length > 0 && <optgroup label={nombreCuadrilla.get(v.cuadrilla_id!) ?? 'Cuadrilla'}>{equipo.map((p) => <option key={p.id} value={p.id}>{p.nombre}{habilitados.has(p.id) ? '' : ' (sin licencia vigente)'}</option>)}</optgroup>}
                 </select></label>
@@ -168,14 +188,29 @@ export default async function Vehiculo({ params, searchParams }: { params: Promi
             </form>
           )}
 
-          <section className="et-card stack" style={{ gap: 8 }}>
-            <h2 className="et-card__title">Quiénes pueden manejarlo</h2>
-            {!v.cuadrilla_id ? <div className="muted small">No está asignado a ninguna cuadrilla.</div> : equipo.length ? equipo.map((p) => (
-              <div key={p.id} className="inline" style={{ justifyContent: 'space-between' }}>
-                <Link href={`/documentacion/${p.id}`}>{p.nombre}</Link>
-                {habilitados.has(p.id) ? <Badge tono="ok">Licencia vigente</Badge> : <Badge tono="neutral">Sin licencia</Badge>}
-              </div>
-            )) : <div className="muted small">La cuadrilla no tiene integrantes.</div>}
+          <section className="et-card stack" style={{ gap: 10 }}>
+            <h2 className="et-card__title">Quién lo maneja</h2>
+            {!v.cuadrilla_id ? <div className="muted small">No está asignado a ninguna cuadrilla.</div> : (
+              <>
+                {responsableOk ? (
+                  <div className="inline" style={{ justifyContent: 'space-between' }}>
+                    <span><Link href={`/documentacion/${responsable!.id}`}><b>{responsable!.nombre}</b></Link><span className="muted small"> · {responsable!.cargo}</span></span>
+                    {habilitados.has(responsable!.id) ? <Badge tono="ok">Licencia vigente</Badge> : <Badge tono="crit">Sin licencia vigente</Badge>}
+                  </div>
+                ) : <div className="small" style={{ color: 'var(--status-warn)', fontWeight: 600 }}>{responsable ? `${responsable.nombre} ya no está en la cuadrilla.` : 'Todavía no tiene responsable.'}</div>}
+                {puede && v.activo && (
+                  <form action={cambiarResponsable} className="inline" style={{ gap: 6, flexWrap: 'nowrap' }}>
+                    <input type="hidden" name="vehiculo" value={vid} />
+                    <select className="et-select" name="responsable" defaultValue={responsableOk ? responsable!.id : ''} style={{ height: 32, flex: 1, minWidth: 0 }} aria-label="Responsable">
+                      <option value="">— Sin responsable</option>
+                      {equipo.map((p) => <option key={p.id} value={p.id}>{p.nombre} · {p.cargo === 'T. Leader' ? 'TL' : p.cargo}{habilitados.has(p.id) ? '' : ' (sin licencia)'}</option>)}
+                    </select>
+                    <button className="et-btn et-btn--secondary et-btn--sm" type="submit">Cambiar</button>
+                  </form>
+                )}
+                <div className="muted small">Con licencia vigente en {nombreCuadrilla.get(v.cuadrilla_id)}: {equipo.filter((p) => habilitados.has(p.id)).map((p) => p.nombre).join(', ') || 'nadie'}.</div>
+              </>
+            )}
           </section>
 
           {puede && (

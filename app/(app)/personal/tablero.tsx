@@ -72,10 +72,10 @@ export async function TableroCuadrillas({ editar }: { editar?: string }) {
     sb.from('v_personal_habilitacion').select('personal_id,bloqueado'),
     sb.from('proyectos').select('id,nombre').order('orden').order('nombre'),
     // Si la tabla de vehículos todavía no existe, esto vuelve vacío y el tablero sigue andando.
-    sb.from('vehiculos').select('id,patente,cuadrilla_id,estado').eq('activo', true),
+    sb.from('vehiculos').select('id,patente,cuadrilla_id,estado,responsable_id').eq('activo', true),
     sb.from('v_doc_estado').select('personal_id,tipo,condicion'),
   ]);
-  const vehiculoDe = new Map(((vehRaw ?? []) as { id: number; patente: string; cuadrilla_id: number | null; estado: string }[]).filter((v) => v.cuadrilla_id).map((v) => [v.cuadrilla_id!, v]));
+  const vehiculoDe = new Map(((vehRaw ?? []) as { id: number; patente: string; cuadrilla_id: number | null; estado: string; responsable_id: string | null }[]).filter((v) => v.cuadrilla_id).map((v) => [v.cuadrilla_id!, v]));
   const docsLista = (docs ?? []) as { personal_id: string; tipo: string; condicion: string }[];
   const licencia = conLicenciaVigente(docsLista);
   const controlaLicencias = docsLista.some((d) => /licencia|conducir/i.test(d.tipo));
@@ -141,11 +141,13 @@ export async function TableroCuadrillas({ editar }: { editar?: string }) {
                   {(() => {
                     const v = vehiculoDe.get(c.id);
                     const sinConductor = controlaLicencias && ms.length > 0 && !ms.some((m) => licencia.has(m.id));
+                    const resp = v?.responsable_id ? ms.find((m) => m.id === v.responsable_id) : undefined;
+                    const respMal = !!v && (!resp || (controlaLicencias && !licencia.has(resp.id)));
                     if (!v && !sinConductor) return null;
                     return (
-                      <div className={'cq-veh' + (sinConductor || (v && v.estado !== 'operativo') ? ' cq-veh--alerta' : '')}>
+                      <div className={'cq-veh' + (sinConductor || respMal || (v && v.estado !== 'operativo') ? ' cq-veh--alerta' : '')}>
                         {v ? <Link href={`/vehiculos/${v.id}`} className="veh-chapa">{verPatente(v.patente)}</Link> : <span>Sin vehículo</span>}
-                        <span>{sinConductor ? 'Nadie con licencia vigente' : v && v.estado === 'en_taller' ? 'En taller' : v && v.estado === 'fuera_de_servicio' ? 'Fuera de servicio' : ''}</span>
+                        <span>{sinConductor ? 'Nadie con licencia vigente' : v && v.estado === 'en_taller' ? 'En taller' : v && v.estado === 'fuera_de_servicio' ? 'Fuera de servicio' : resp ? `Maneja ${resp.nombre}${controlaLicencias && !licencia.has(resp.id) ? ' · sin licencia' : ''}` : 'Sin responsable'}</span>
                       </div>
                     );
                   })()}
