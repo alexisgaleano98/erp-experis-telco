@@ -15,6 +15,7 @@ const I = {
   key: <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>,
   gear: <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2" /></svg>,
   car: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16V11l2-5h10l2 5v5" /><path d="M3 16h18v3H3z" /><circle cx="7.5" cy="13.5" r="1" /><circle cx="16.5" cy="13.5" r="1" /></svg>,
+  phone: <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2" /><path d="M11 18.5h2" /></svg>,
   list: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" /></svg>,
 };
 
@@ -30,6 +31,7 @@ export default function Nav({ nombre, rol, pendientes, renovaciones, esAdmin, pu
       { href: '/documentacion', label: 'Documentación', icon: I.file, count: renovaciones },
       { href: '/personal', label: 'Personal y cuadrillas', icon: I.users },
       { href: '/vehiculos', label: 'Vehículos', icon: I.car },
+      ...(puedeConfigurar ? [{ href: '/app-tecnicos', label: 'App de técnicos', icon: I.phone }] : []),
       ...(puedeConfigurar ? [{ href: '/configuracion', label: 'Configuración', icon: I.gear }] : []),
     ] },
     { titulo: 'Gestión', items: [

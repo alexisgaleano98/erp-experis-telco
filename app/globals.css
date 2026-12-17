@@ -280,3 +280,52 @@ a.et-bell__title:hover { text-decoration: underline; }
 .veh-equipo { display: flex; flex-direction: column; gap: 1px; margin-top: 4px; font-size: 11.5px; line-height: 15px; color: var(--ink-muted); }
 .veh-equipo b { display: inline-block; min-width: 52px; color: var(--ink); font-weight: 600; }
 .veh-lic { margin-left: 4px; font-size: 10px; font-weight: 700; color: var(--status-ok); background: var(--status-ok-bg); border-radius: var(--radius-pill); padding: 0 5px; }
+
+/* App de técnicos (/t): pensada para el celular */
+.tq { min-height: 100dvh; background: var(--surface-page); color: var(--ink); font-family: var(--font-sans); }
+.tq-marca { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; color: var(--ink-on-nav); }
+.tq-head { background: var(--brand-navy); color: var(--ink-on-nav); padding: calc(env(safe-area-inset-top) + 18px) 20px 22px; }
+.tq-head h1 { margin: 18px 0 2px; font-size: 26px; line-height: 32px; font-weight: 700; }
+.tq-head p { margin: 0; color: var(--brand-lavender); font-size: 14px; font-weight: 600; }
+.tq-app { padding-bottom: calc(env(safe-area-inset-bottom) + 24px); }
+.tq-app > .tq-card, .tq-app > .tq-alerta { margin: 14px 14px 0; }
+.tq-card { background: var(--surface-card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
+.tq-card h2 { margin: 0 0 12px; font-size: 16px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tq-card p { margin: 6px 0 0; font-size: 15px; }
+.tq-fila { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tq-chico { font-size: 13px !important; color: var(--ink-muted); }
+.tq-estado { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+.tq-estado--ok { color: var(--status-ok); background: var(--status-ok-bg); }
+.tq-estado--warn { color: var(--status-warn); background: var(--status-warn-bg); }
+.tq-estado--crit { color: var(--status-crit); background: var(--status-crit-bg); }
+.tq-estado--info { color: var(--status-info); background: var(--status-info-bg); }
+.tq-estado--neutral { color: var(--status-neutral); background: var(--status-neutral-bg); }
+.tq-lista { list-style: none; margin: 0; padding: 0; }
+.tq-lista li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--border); }
+.tq-lista li:first-child { border-top: 0; padding-top: 0; }
+.tq-lista__txt { flex: 1; min-width: 0; font-size: 14px; }
+.tq-lista__txt b { display: block; font-weight: 600; }
+.tq-lista__txt small { display: block; color: var(--ink-muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tq-lista__der { font-size: 12px; font-weight: 600; text-align: right; }
+.tq-punto { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.tq-punto--ok { background: var(--status-ok); } .tq-punto--warn { background: var(--status-warn); } .tq-punto--crit { background: var(--status-crit); }
+.tq-txt--ok { color: var(--status-ok); } .tq-txt--warn { color: var(--status-warn); } .tq-txt--crit { color: var(--status-crit); }
+.tq-alerta { border-radius: 10px; padding: 12px 14px; font-size: 14px; font-weight: 600; }
+.tq-alerta--ok { color: var(--status-ok); background: var(--status-ok-bg); }
+.tq-alerta--crit { color: var(--status-crit); background: var(--status-crit-bg); }
+.tq-pie { margin: 22px 20px 0; font-size: 13px; color: var(--ink-muted); }
+.tq-pie p { margin: 0 0 8px; }
+.tq-link { all: unset; cursor: pointer; color: var(--accent); font-weight: 600; font-size: 13px; text-decoration: underline; margin-top: 8px; }
+.tq-btn { appearance: none; border: 0; border-radius: 10px; background: var(--brand-electric); color: #fff; font: 700 16px var(--font-sans); height: 50px; padding: 0 20px; cursor: pointer; }
+.tq-btn--chico { height: 36px; font-size: 14px; padding: 0 14px; flex: none; }
+.tq-ingreso { min-height: 100dvh; box-sizing: border-box; background: var(--brand-navy); color: var(--ink-on-nav); padding: calc(env(safe-area-inset-top) + 28px) 24px 32px; display: flex; flex-direction: column; gap: 14px; }
+.tq-ingreso h1 { margin: 28px 0 0; font-size: 28px; }
+.tq-ingreso p { margin: 0; font-size: 15px; line-height: 22px; color: var(--ink-on-nav-muted); }
+.tq-ingreso .tq-chico { color: var(--ink-on-nav-muted); }
+.tq-form { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
+.tq-codigo { height: 58px; border-radius: 10px; border: 2px solid var(--brand-lavender); background: #fff; color: var(--ink); font: 700 26px var(--font-mono); letter-spacing: .12em; text-align: center; text-transform: uppercase; }
+.tq-instalar { position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 12px); display: flex; align-items: center; gap: 10px; background: var(--brand-indigo); color: #fff; padding: 12px 14px; border-radius: 12px; font-size: 13px; line-height: 18px; box-shadow: 0 8px 24px rgba(17,16,42,.35); z-index: 50; }
+.tq-instalar span { flex: 1; }
+.app-codigo { font-family: var(--font-mono); font-size: 30px; font-weight: 800; letter-spacing: .14em; color: var(--ink); }
+.tq-head h1 small { display: block; font-size: 15px; line-height: 20px; font-weight: 600; color: var(--ink-on-nav-muted); }
+.tq-codigo::placeholder { color: #c9c7dc; }

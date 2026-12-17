@@ -16,7 +16,8 @@ export async function middleware(req: NextRequest) {
   });
   const { data: { user } } = await sb.auth.getUser();
   const p = req.nextUrl.pathname;
-  const publica = p.startsWith('/login') || p.startsWith('/auth') || p.startsWith('/sin-acceso');
+  // /t = app de técnicos: tiene su propio ingreso (código personal), no usa el login del ERP.
+  const publica = p.startsWith('/login') || p.startsWith('/auth') || p.startsWith('/sin-acceso') || p === '/t' || p.startsWith('/t/');
   if (!user && !publica) {
     const url = req.nextUrl.clone();
     url.pathname = '/login';
