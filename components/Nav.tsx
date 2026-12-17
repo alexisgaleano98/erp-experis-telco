@@ -31,11 +31,11 @@ export default function Nav({ nombre, rol, pendientes, renovaciones, esAdmin, pu
       { href: '/documentacion', label: 'Documentación', icon: I.file, count: renovaciones },
       { href: '/personal', label: 'Personal y cuadrillas', icon: I.users },
       { href: '/vehiculos', label: 'Vehículos', icon: I.car },
-      ...(puedeConfigurar ? [{ href: '/app-tecnicos', label: 'App de técnicos', icon: I.phone }] : []),
       ...(puedeConfigurar ? [{ href: '/configuracion', label: 'Configuración', icon: I.gear }] : []),
     ] },
     { titulo: 'Gestión', items: [
       { href: '/actividad', label: 'Registro de actividad', icon: I.list },
+      ...(puedeConfigurar ? [{ href: '/app-tecnicos', label: 'App técnicos', icon: I.phone }] : []),
       ...(esAdmin ? [{ href: '/usuarios', label: 'Usuarios y permisos', icon: I.key }] : []),
     ] },
   ];

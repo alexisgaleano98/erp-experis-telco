@@ -69,7 +69,7 @@ export default async function AppTecnicos({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <PageHead eyebrow="Personal" title="App de técnicos" sub={`Cada técnico entra a la app con un código personal, una sola vez. ${vinculados} de ${personas.length} ya la tienen instalada.`}>
+      <PageHead eyebrow="Gestión" title="App técnicos" sub={`Cada técnico entra a la app con un código personal, una sola vez. ${vinculados} de ${personas.length} ya la tienen instalada.`}>
         <Link className="et-btn et-btn--secondary et-btn--sm" href="/t" target="_blank">Ver la app</Link>
       </PageHead>
       <Flash ok={q.ok} error={q.error} />
