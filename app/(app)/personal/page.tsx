@@ -10,17 +10,17 @@ import { BotonEliminar } from '@/components/BotonEliminar';
 import { GuardarTodo } from '@/components/GuardarTodo';
 import { filasDe } from '@/lib/filas';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { TableroCuadrillas } from './tablero';
 
 const CARGOS = ['T. Leader', 'Torrista', 'Installer', 'Chofer', 'Otro'];
-const CLAVES_FILTRO = ['q', 'proy', 'c', 'cargo', 'estado', 'doc'] as const;
+const CLAVES_FILTRO = ['vista', 'q', 'proy', 'c', 'cargo', 'estado', 'doc'] as const;
 
 /** Arma "/personal?..." con los filtros que estaban puestos, para volver a la misma vista después de guardar. */
 function ruta(form: FormData) {
   const orig = new URLSearchParams(String(form.get('filtros') || ''));
-  const p = new URLSearchParams();
-  for (const k of CLAVES_FILTRO) { const v = orig.get(k); if (v) p.set(k, v); }
-  const qs = p.toString();
-  return qs ? `/personal?${qs}` : '/personal';
+  const p = new URLSearchParams({ vista: 'lista' }); // las acciones de la lista vuelven a la lista
+  for (const k of CLAVES_FILTRO) { const v = orig.get(k); if (v && k !== 'vista') p.set(k, v); }
+  return `/personal?${p.toString()}`;
 }
 
 type SB = Awaited<ReturnType<typeof supabaseServer>>;
@@ -98,9 +98,27 @@ async function eliminar(form: FormData) {
   volver(ruta(form), { ok: `${p!.nombre} eliminado.` });
 }
 
-export default async function Personal({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; proy?: string; c?: string; q?: string; cargo?: string; estado?: string; doc?: string }> }) {
-  const perfil = await getPerfil();
+export default async function Personal({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; vista?: string; editar?: string; proy?: string; c?: string; q?: string; cargo?: string; estado?: string; doc?: string }> }) {
   const q = await searchParams;
+  // Por defecto se ve el tablero de cuadrillas; la lista completa queda en su pestaña.
+  const enLista = q.vista === 'lista' || (!q.vista && ['q', 'proy', 'c', 'cargo', 'estado', 'doc'].some((k) => q[k as keyof typeof q]));
+  const pestanas = (
+    <nav className="cq-tabs" aria-label="Vistas de personal">
+      <Link href="/personal" className={enLista ? '' : 'is-on'}>Cuadrillas</Link>
+      <Link href="/personal?vista=lista" className={enLista ? 'is-on' : ''}>Lista de personal</Link>
+    </nav>
+  );
+  if (!enLista) {
+    return (
+      <>
+        <PageHead eyebrow="Personal" title="Personal y cuadrillas" sub="Cada cuadrilla con su team leader, su gente y si está en orden. Tocá un nombre para ver su documentación." />
+        <Flash ok={q.ok} error={q.error} />
+        {pestanas}
+        <TableroCuadrillas editar={q.editar} />
+      </>
+    );
+  }
+  const perfil = await getPerfil();
   const puede = tiene(perfil, 'administracion');
   const sb = await supabaseServer();
   const [{ data: personas }, { data: cuadrillas }, { data: hab }, { data: proyectos }] = await Promise.all([
@@ -150,6 +168,7 @@ export default async function Personal({ searchParams }: { searchParams: Promise
     <>
       <PageHead eyebrow="Personal" title="Personal y cuadrillas" sub="El celular de WhatsApp es lo que usa el bot para reconocer a cada persona." />
       <Flash ok={q.ok} error={q.error} />
+      {pestanas}
       {tlSinCelular > 0 && <div className="et-alert et-alert--warn"><div><div className="et-alert__title">{tlSinCelular} team leader{tlSinCelular > 1 ? 's' : ''} sin celular</div><div className="et-alert__body">Sin el celular no pueden usar el bot.</div></div></div>}
       <Filtros
         placeholder="Buscar por nombre, legajo o celular…"
