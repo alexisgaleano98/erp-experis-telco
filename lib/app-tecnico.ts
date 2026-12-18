@@ -7,6 +7,11 @@ export const COOKIE_TECNICO = 'et_tec';
 const DIAS_SESION = 400; // lo máximo que permiten los navegadores
 export const DIAS_CODIGO = 7;
 
+/** La app es solo para team leaders y torristas. */
+export const CARGOS_APP = ['T. Leader', 'Torrista'];
+export const puedeUsarApp = (cargo: string | null | undefined) => CARGOS_APP.includes(String(cargo ?? ''));
+const MSJ_SIN_APP = 'La app es solo para team leaders y torristas. Si cambiaste de puesto, hablá con Leo o con tu supervisor.';
+
 // Sin letras ni números que se confundan (0/O, 1/I/L).
 const ALFABETO = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
@@ -34,7 +39,7 @@ export async function tecnicoActual(): Promise<Tecnico | null> {
     .is('revocado_en', null)
     .maybeSingle();
   const p = data?.personal as unknown as { id: string; nombre: string; cargo: string; cuadrilla_id: number | null; activo: boolean } | null;
-  if (!data || !p || !p.activo) return null;
+  if (!data || !p || !p.activo || !puedeUsarApp(p.cargo)) return null;
   // Marca el último uso como mucho una vez por hora.
   if (!data.ultimo_uso || Date.now() - new Date(data.ultimo_uso).getTime() > 3600_000) {
     await db.from('app_accesos').update({ ultimo_uso: new Date().toISOString() }).eq('id', data.id);
@@ -52,12 +57,13 @@ export async function vincular(codigoIngresado: string, dispositivo: string | nu
   const db = supabaseAdmin();
   const { data: acceso } = await db
     .from('app_accesos')
-    .select('id,personal_id,codigo_vence,revocado_en,personal:personal_id(nombre,activo)')
+    .select('id,personal_id,codigo_vence,revocado_en,personal:personal_id(nombre,activo,cargo)')
     .eq('codigo_hash', huella(codigo))
     .maybeSingle();
-  const p = acceso?.personal as unknown as { nombre: string; activo: boolean } | null;
+  const p = acceso?.personal as unknown as { nombre: string; activo: boolean; cargo: string } | null;
   if (!acceso || acceso.revocado_en || !p?.activo) return { error: 'Ese código no es válido. Revisalo o pedí uno nuevo.' };
   if (acceso.codigo_vence && new Date(acceso.codigo_vence) < new Date()) return { error: 'Ese código venció. Pedí uno nuevo.' };
+  if (!puedeUsarApp(p.cargo)) return { error: MSJ_SIN_APP };
 
   const token = crypto.randomBytes(32).toString('base64url');
   const ahora = new Date().toISOString();

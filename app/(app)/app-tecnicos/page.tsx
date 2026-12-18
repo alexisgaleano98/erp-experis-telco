@@ -6,7 +6,7 @@ import { supabaseServer } from '@/lib/supabase/server';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { volver } from '@/lib/acciones';
 import { Badge, Flash, PageHead } from '@/components/ui';
-import { DIAS_CODIGO, huella, nuevoCodigo, verCodigo } from '@/lib/app-tecnico';
+import { CARGOS_APP, DIAS_CODIGO, huella, nuevoCodigo, puedeUsarApp, verCodigo } from '@/lib/app-tecnico';
 import { fecha, fechaHora } from '@/lib/format';
 
 type Persona = { id: string; nombre: string; cargo: string; cuadrilla_id: number | null; telefono_whatsapp: string | null };
@@ -19,8 +19,9 @@ async function generar(form: FormData) {
   if (!tiene(perfil, 'administracion')) volver('/app-tecnicos', { error: 'No tenés permiso para dar acceso a la app.' });
   const pid = String(form.get('persona') || '');
   const db = supabaseAdmin();
-  const { data: p } = await db.from('personal').select('nombre,activo').eq('id', pid).maybeSingle();
+  const { data: p } = await db.from('personal').select('nombre,activo,cargo').eq('id', pid).maybeSingle();
   if (!p?.activo) volver('/app-tecnicos', { error: 'Esa persona no está activa.' });
+  if (!puedeUsarApp(p!.cargo)) volver('/app-tecnicos', { error: `La app es solo para team leaders y torristas: ${p!.nombre} figura como ${p!.cargo}.` });
   await db.from('app_accesos').update({ revocado_en: new Date().toISOString(), codigo_hash: null }).eq('personal_id', pid).is('token_hash', null).is('revocado_en', null);
   const codigo = nuevoCodigo();
   const { error } = await db.from('app_accesos').insert({
@@ -49,7 +50,7 @@ export default async function AppTecnicos({ searchParams }: { searchParams: Prom
   const q = await searchParams;
   const sb = await supabaseServer();
   const [{ data: gente }, { data: cuadrillas }, { data: accesos }] = await Promise.all([
-    sb.from('personal').select('id,nombre,cargo,cuadrilla_id,telefono_whatsapp').eq('activo', true).order('nombre'),
+    sb.from('personal').select('id,nombre,cargo,cuadrilla_id,telefono_whatsapp').eq('activo', true).in('cargo', CARGOS_APP).order('cargo').order('nombre'),
     sb.from('cuadrillas').select('id,nombre'),
     sb.from('app_accesos').select('id,personal_id,codigo_hash,codigo_vence,token_hash,vinculado_en,ultimo_uso,revocado_en').is('revocado_en', null),
   ]);
@@ -69,7 +70,7 @@ export default async function AppTecnicos({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <PageHead eyebrow="Gestión" title="App técnicos" sub={`Cada técnico entra a la app con un código personal, una sola vez. ${vinculados} de ${personas.length} ya la tienen instalada.`}>
+      <PageHead eyebrow="Gestión" title="App técnicos" sub={`Solo para team leaders y torristas. Cada uno entra con un código personal, una sola vez. ${vinculados} de ${personas.length} ya la tienen instalada.`}>
         <Link className="et-btn et-btn--secondary et-btn--sm" href="/t" target="_blank">Ver la app</Link>
       </PageHead>
       <Flash ok={q.ok} error={q.error} />
