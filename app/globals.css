@@ -363,3 +363,6 @@ a.et-bell__title:hover { text-decoration: underline; }
 .tq-sugerencias { margin-top: 4px; border: 1px solid var(--border); border-radius: 10px; padding: 0 10px; max-height: none; }
 .tq-sugerencias li:last-child button { border-bottom: 0; }
 .tq-sugerencias button span { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+/* Depósito: la solicitud que recién llegó queda resaltada para entregarla */
+.dep-resaltada { box-shadow: 0 0 0 2px var(--accent); scroll-margin-top: 80px; }
+.et-input.dep-archivo { padding: 9px 8px; font-size: 13px; }

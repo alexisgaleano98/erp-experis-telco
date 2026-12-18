@@ -37,11 +37,15 @@ export default async function Solicitud({ params, searchParams }: { params: Prom
   const sb = await supabaseServer();
   const { data: s } = await sb
     .from('solicitudes')
-    .select('*,personal:solicitante_id(id,nombre,telefono_whatsapp),cuadrillas(nombre),resolvio:resuelta_por(nombre,email),solicitud_items(id,item_id,descripcion,talle,cantidad_pedida,cantidad_autorizada,origen,listo,entregado,catalogo_items(stock,ubicacion)),solicitud_fotos(storage_path),entregas(retiro_nombre,entregado_en,observacion)')
+    .select('*,personal:solicitante_id(id,nombre,telefono_whatsapp),cuadrillas(nombre),resolvio:resuelta_por(nombre,email),solicitud_items(id,item_id,descripcion,talle,cantidad_pedida,cantidad_autorizada,origen,listo,entregado,catalogo_items(stock,ubicacion)),solicitud_fotos(storage_path),entregas(id,retiro_nombre,entregado_en,observacion,remito_path)')
     .eq('id', Number(id))
     .maybeSingle();
   if (!s) notFound();
   const items = (s.solicitud_items as Item[]).sort((a, b) => a.id - b.id);
+  // Entregas con el link al remito firmado (vale una hora).
+  const entregas = await Promise.all(((s.entregas ?? []) as { id: number; retiro_nombre: string; entregado_en: string; observacion: string | null; remito_path: string | null }[])
+    .sort((a, b) => a.id - b.id)
+    .map(async (e) => ({ ...e, url: e.remito_path ? (await sb.storage.from('solicitudes').createSignedUrl(e.remito_path, 3600)).data?.signedUrl : undefined })));
   const persona = s.personal as { id: string; nombre: string } | null;
   const resolvio = s.resolvio as { nombre: string | null; email: string } | null;
 
@@ -97,8 +101,8 @@ export default async function Solicitud({ params, searchParams }: { params: Prom
               </table>
             </div>
           </form>
-          {(s.entregas as { retiro_nombre: string; entregado_en: string; observacion: string | null }[]).map((e, n) => (
-            <div key={n} className="et-alert et-alert--info"><div><div className="et-alert__title">Entregado {fechaHora(e.entregado_en)}</div><div className="et-alert__body">Retiró {e.retiro_nombre}{e.observacion ? ` · ${e.observacion}` : ''}</div></div></div>
+          {entregas.map((e) => (
+            <div key={e.id} className="et-alert et-alert--info"><div><div className="et-alert__title">Entregado {fechaHora(e.entregado_en)}</div><div className="et-alert__body">Retiró {e.retiro_nombre}{e.observacion ? ` · ${e.observacion}` : ''}{e.url ? <> · <a href={e.url} target="_blank" rel="noreferrer">Ver remito</a></> : <span className="muted"> · sin remito</span>}</div></div></div>
           ))}
         </div>
 
