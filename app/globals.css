@@ -329,3 +329,34 @@ a.et-bell__title:hover { text-decoration: underline; }
 .app-codigo { font-family: var(--font-mono); font-size: 30px; font-weight: 800; letter-spacing: .14em; color: var(--ink); }
 .tq-head h1 small { display: block; font-size: 15px; line-height: 20px; font-weight: 600; color: var(--ink-on-nav-muted); }
 .tq-codigo::placeholder { color: #c9c7dc; }
+.tq-head--chico { padding-bottom: 18px; }
+.tq-head--chico h1 { margin-top: 12px; font-size: 22px; line-height: 28px; }
+.tq-volver { color: var(--brand-lavender); font-weight: 600; font-size: 15px; text-decoration: none; }
+.tq-accion { margin: 14px 14px 0; }
+.tq-btn--bloque { display: flex; align-items: center; justify-content: center; width: 100%; box-sizing: border-box; text-decoration: none; }
+.tq-btn:disabled { background: var(--border-strong); cursor: default; }
+.tq-pasos .tq-card { margin: 14px 14px 0; }
+.tq-seg { display: flex; background: var(--surface-sunken); border-radius: 10px; padding: 3px; margin-bottom: 10px; }
+.tq-seg button { flex: 1; border: 0; background: none; height: 38px; border-radius: 8px; font: 600 14px var(--font-sans); color: var(--ink-muted); }
+.tq-seg button.is-on { background: var(--surface-card); color: var(--ink); box-shadow: 0 1px 3px rgba(17,16,42,.15); }
+.tq-input { width: 100%; box-sizing: border-box; height: 46px; border: 1px solid var(--border-strong); border-radius: 10px; padding: 0 12px; font: 16px var(--font-sans); background: #fff; color: var(--ink); }
+.tq-opciones { list-style: none; margin: 8px 0 0; padding: 0; max-height: 300px; overflow-y: auto; }
+.tq-opciones button { all: unset; box-sizing: border-box; display: flex; justify-content: space-between; width: 100%; padding: 12px 4px; border-bottom: 1px solid var(--border); font-size: 15px; cursor: pointer; }
+.tq-opciones button span { color: var(--ink-muted); }
+.tq-elegido { display: flex; flex-direction: column; gap: 10px; }
+.tq-sub { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-muted); }
+.tq-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.tq-chips button { border: 1px solid var(--border-strong); background: #fff; color: var(--ink); border-radius: 999px; padding: 9px 14px; font: 600 14px var(--font-sans); }
+.tq-chips button.is-on { background: var(--brand-electric); border-color: var(--brand-electric); color: #fff; }
+.tq-cant { display: flex; align-items: center; gap: 14px; }
+.tq-cant button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--border-strong); background: #fff; font: 600 22px var(--font-sans); color: var(--ink); }
+.tq-cant span { font: 700 22px var(--font-sans); min-width: 28px; text-align: center; }
+.tq-carrito { margin-top: 14px; padding-top: 12px; border-top: 2px solid var(--border); }
+.tq-fotos { display: flex; gap: 10px; flex-wrap: wrap; }
+.tq-foto { position: relative; width: 92px; height: 92px; border-radius: 10px; overflow: hidden; background: var(--surface-sunken); }
+.tq-foto img { width: 100%; height: 100%; object-fit: cover; }
+.tq-foto button { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; border-radius: 50%; border: 0; background: rgba(17,16,42,.75); color: #fff; font-size: 16px; }
+.tq-foto--add { display: grid; place-items: center; border: 2px dashed var(--border-strong); color: var(--ink-muted); font-weight: 600; font-size: 13px; text-align: center; cursor: pointer; }
+.tq-foto--add input { display: none; }
+.tq-enviar { margin: 16px 14px 0; display: flex; flex-direction: column; gap: 6px; text-align: center; }
+.tq-enviar .tq-btn { width: 100%; }

@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { COOKIE_TECNICO, guardarSesion, tecnicoActual, vincular } from '@/lib/app-tecnico';
@@ -45,7 +46,7 @@ function Ingreso({ error }: { error?: string }) {
 
 const ORDEN_DOC: Record<string, number> = { vencido: 0, sin_dato: 1, por_vencer: 2, vigente: 3 };
 
-export default async function AppTecnico({ searchParams }: { searchParams: Promise<{ e?: string; bienvenida?: string }> }) {
+export default async function AppTecnico({ searchParams }: { searchParams: Promise<{ e?: string; bienvenida?: string; pedido?: string }> }) {
   const q = await searchParams;
   const yo = await tecnicoActual();
   if (!yo) return <Ingreso error={q.e} />;
@@ -75,6 +76,9 @@ export default async function AppTecnico({ searchParams }: { searchParams: Promi
       </header>
 
       {q.bienvenida && <div className="tq-alerta tq-alerta--ok">Listo, este celular quedó vinculado a tu nombre.</div>}
+      {q.pedido && <div className="tq-alerta tq-alerta--ok">Pedido {q.pedido} enviado. Queda pendiente de autorización: lo vas a ver abajo en Mis pedidos.</div>}
+
+      <div className="tq-accion"><Link href="/t/pedir" className="tq-btn tq-btn--bloque">＋ Pedir EPP o herramienta</Link></div>
 
       <section className="tq-card">
         <h2>Mi vehículo</h2>
@@ -127,7 +131,7 @@ export default async function AppTecnico({ searchParams }: { searchParams: Promi
       </section>
 
       <footer className="tq-pie">
-        <p>Versión de prueba. Pronto vas a poder hacer pedidos, recibir el vehículo y subir tus documentos desde acá.</p>
+        <p>Versión de prueba. Pronto vas a poder recibir el vehículo y subir tus documentos desde acá.</p>
         <p>¿Algo no está bien? Avisale a Leo o a tu supervisor.</p>
         <form action={salir}><button type="submit" className="tq-link">No soy yo: salir de este celular</button></form>
       </footer>
