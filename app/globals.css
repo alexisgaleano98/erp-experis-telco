@@ -360,3 +360,6 @@ a.et-bell__title:hover { text-decoration: underline; }
 .tq-foto--add input { display: none; }
 .tq-enviar { margin: 16px 14px 0; display: flex; flex-direction: column; gap: 6px; text-align: center; }
 .tq-enviar .tq-btn { width: 100%; }
+.tq-sugerencias { margin-top: 4px; border: 1px solid var(--border); border-radius: 10px; padding: 0 10px; max-height: none; }
+.tq-sugerencias li:last-child button { border-bottom: 0; }
+.tq-sugerencias button span { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }

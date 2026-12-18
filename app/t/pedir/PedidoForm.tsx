@@ -25,10 +25,8 @@ async function achicar(f: File): Promise<Blob> {
 
 export function PedidoForm({ catalogo, yo, equipo }: { catalogo: Item[]; yo: { id: string; nombre: string }; equipo: { id: string; nombre: string; cargo: string }[] }) {
   const router = useRouter();
-  const [tipo, setTipo] = useState<'EPP' | 'Herramienta'>('EPP');
-  const [buscar, setBuscar] = useState('');
-  const [elegido, setElegido] = useState<Item | 'otro' | null>(null);
-  const [otroTexto, setOtroTexto] = useState('');
+  const [texto, setTexto] = useState('');
+  const [item, setItem] = useState<Item | null>(null); // sugerencia del catálogo elegida (vincula stock)
   const [talle, setTalle] = useState('');
   const [cantidad, setCantidad] = useState(1);
   const [lineas, setLineas] = useState<Linea[]>([]);
@@ -39,14 +37,23 @@ export function PedidoForm({ catalogo, yo, equipo }: { catalogo: Item[]; yo: { i
   const [error, setError] = useState('');
 
   const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const lista = useMemo(() => catalogo.filter((i) => i.tipo === tipo && (!buscar || norm(i.nombre).includes(norm(buscar)))), [catalogo, tipo, buscar]);
-  const item = elegido && elegido !== 'otro' ? elegido : null;
-  const puedeAgregar = elegido === 'otro' ? otroTexto.trim().length >= 3 : !!item && (!item.talles.length || !!talle);
+  // Sugerencias del catálogo mientras escribe (todas las palabras tienen que aparecer).
+  const sugerencias = useMemo(() => {
+    const palabras = norm(texto).split(/\s+/).filter((w) => w.length >= 2);
+    if (item || !palabras.length) return [];
+    return catalogo.filter((i) => palabras.every((w) => norm(i.nombre).includes(w))).slice(0, 5);
+  }, [catalogo, texto, item]);
+  const puedeAgregar = item ? !item.talles.length || !!talle : texto.trim().length >= 3;
+
+  const elegir = (i: Item) => { setItem(i); setTexto(i.nombre); setTalle(''); };
+  const escribir = (v: string) => { setTexto(v); if (item) { setItem(null); setTalle(''); } };
 
   const agregar = () => {
     if (!puedeAgregar || lineas.length >= 10) return;
-    setLineas([...lineas, item ? { itemId: item.id, descripcion: item.nombre, talle: item.talles.length ? talle : null, cantidad } : { itemId: null, descripcion: otroTexto.trim(), talle: null, cantidad }]);
-    setElegido(null); setTalle(''); setCantidad(1); setOtroTexto(''); setBuscar('');
+    setLineas([...lineas, item
+      ? { itemId: item.id, descripcion: item.nombre, talle: item.talles.length ? talle : null, cantidad }
+      : { itemId: null, descripcion: texto.trim(), talle: talle.trim() || null, cantidad }]);
+    setItem(null); setTalle(''); setCantidad(1); setTexto('');
   };
 
   const agregarFotos = async (files: FileList | null) => {
@@ -80,29 +87,22 @@ export function PedidoForm({ catalogo, yo, equipo }: { catalogo: Item[]; yo: { i
     <div className="tq-pasos">
       <section className="tq-card">
         <h2>1 · Qué necesitás</h2>
-        <div className="tq-seg" role="tablist">
-          {(['EPP', 'Herramienta'] as const).map((t) => (
-            <button key={t} type="button" role="tab" aria-selected={tipo === t} className={tipo === t ? 'is-on' : ''} onClick={() => { setTipo(t); setElegido(null); setTalle(''); }}>{t === 'EPP' ? 'EPP' : 'Herramientas'}</button>
-          ))}
-        </div>
-        {!elegido ? (
-          <>
-            <input className="tq-input" placeholder="Buscar…" value={buscar} onChange={(e) => setBuscar(e.target.value)} aria-label="Buscar en el catálogo" />
-            <ul className="tq-opciones">
-              {lista.map((i) => <li key={i.id}><button type="button" onClick={() => setElegido(i)}>{i.nombre}<span>›</span></button></li>)}
-              <li><button type="button" onClick={() => setElegido('otro')}>Otro (no está en la lista)<span>›</span></button></li>
-            </ul>
-          </>
-        ) : (
-          <div className="tq-elegido">
-            <div className="tq-fila"><b>{item ? item.nombre : 'Otro'}</b><button type="button" className="tq-link" onClick={() => { setElegido(null); setTalle(''); }}>Cambiar</button></div>
-            {elegido === 'otro' && <input className="tq-input" placeholder="¿Qué necesitás? Ej.: arnés con amortiguador" value={otroTexto} onChange={(e) => setOtroTexto(e.target.value)} aria-label="Descripción" />}
-            {item && item.talles.length > 0 && (
+        <input className="tq-input" placeholder="Ej.: guantes, casco, pinza" value={texto} onChange={(e) => escribir(e.target.value)} aria-label="Qué necesitás" autoComplete="off" />
+        {sugerencias.length > 0 && (
+          <ul className="tq-opciones tq-sugerencias" aria-label="Sugerencias del catálogo">
+            {sugerencias.map((i) => <li key={i.id}><button type="button" onClick={() => elegir(i)}>{i.nombre}<span>{i.tipo === 'EPP' ? 'EPP' : 'Herramienta'}</span></button></li>)}
+          </ul>
+        )}
+        {texto.trim().length >= 3 && (
+          <div className="tq-elegido" style={{ marginTop: 12 }}>
+            {item && item.talles.length > 0 ? (
               <>
                 <div className="tq-sub">Talle</div>
                 <div className="tq-chips">{item.talles.map((t) => <button key={t} type="button" className={talle === t ? 'is-on' : ''} onClick={() => setTalle(t)}>{t}</button>)}</div>
               </>
-            )}
+            ) : !item ? (
+              <input className="tq-input" placeholder="Talle (si corresponde)" value={talle} onChange={(e) => setTalle(e.target.value)} aria-label="Talle" maxLength={20} />
+            ) : null}
             <div className="tq-sub">Cantidad</div>
             <div className="tq-cant">
               <button type="button" onClick={() => setCantidad(Math.max(1, cantidad - 1))} aria-label="Menos">−</button>

@@ -45,7 +45,7 @@ export async function crearPedido(form: FormData): Promise<{ numero: string } | 
       filas.push({ item_id: c.id, descripcion: c.nombre, talle: c.talles.length ? i.talle : null, cantidad_pedida: cantidad });
     } else {
       const d = String(i.descripcion || '').trim().slice(0, 120);
-      if (d.length < 3) return { error: 'Describí qué necesitás en "Otro".' };
+      if (d.length < 3) return { error: 'Escribí qué necesitás (al menos 3 letras).' };
       filas.push({ item_id: null, descripcion: d, talle: i.talle ? String(i.talle).slice(0, 20) : null, cantidad_pedida: cantidad });
     }
   }
