@@ -45,7 +45,7 @@ export default async function Solicitudes({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <PageHead eyebrow="Depósito · pedidos por WhatsApp" title="Solicitudes de EPP y herramientas" sub="Autorizan los aprobadores. Sin autorización, depósito no entrega." />
+      <PageHead eyebrow="Depósito · pedidos desde la app" title="Solicitudes de EPP y herramientas" sub="Autorizan los aprobadores. Sin autorización, depósito no entrega." />
       <Flash ok={q.ok} error={q.error} />
       <div className="grid-kpi">
         <Kpi label="Pendientes de autorizar" value={pend.length} foot={masVieja ? `la más vieja, hace ${hace(masVieja)}` : 'nada pendiente'} tono={pend.length ? 'warn' : 'ok'} />
@@ -82,7 +82,7 @@ export default async function Solicitudes({ searchParams }: { searchParams: Prom
               ))}
             </tbody>
           </table>
-          <div className="et-table__foot"><span>{filas.length} solicitudes</span><span>Se cargan solas desde WhatsApp</span></div>
+          <div className="et-table__foot"><span>{filas.length} solicitudes</span><span>Se cargan solas desde la app de técnicos</span></div>
         </div>
       )}
     </>

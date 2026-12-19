@@ -15,7 +15,7 @@ async function autorizar(form: FormData) {
   const { error } = await sb.rpc('autorizar_solicitud', { p_solicitud: id, p_items: items, p_comentario: String(form.get('comentario') || '') || null });
   if (error) volver(`/solicitudes/${id}`, { error: errorTexto(error) });
   await notificarSolicitud(id);
-  volver(`/solicitudes/${id}`, { ok: 'Autorizada. Le avisamos al team leader por WhatsApp.' });
+  volver(`/solicitudes/${id}`, { ok: 'Autorizada. El team leader lo ve en la app.' });
 }
 
 async function rechazar(form: FormData) {
@@ -25,7 +25,7 @@ async function rechazar(form: FormData) {
   const { error } = await sb.rpc('rechazar_solicitud', { p_solicitud: id, p_motivo: String(form.get('motivo') || '') });
   if (error) volver(`/solicitudes/${id}`, { error: errorTexto(error) });
   await notificarSolicitud(id);
-  volver(`/solicitudes/${id}`, { ok: 'Rechazada. Le avisamos al team leader con el motivo.' });
+  volver(`/solicitudes/${id}`, { ok: 'Rechazada. El team leader lo ve en la app.' });
 }
 
 type Item = { id: number; item_id: number | null; descripcion: string; talle: string | null; cantidad_pedida: number; cantidad_autorizada: number | null; origen: string | null; listo: boolean; entregado: boolean; catalogo_items: { stock: number; ubicacion: string | null } | null };
@@ -65,7 +65,7 @@ export default async function Solicitud({ params, searchParams }: { params: Prom
       <div><Link href="/solicitudes" className="small" style={{ textDecoration: 'none' }}>← Solicitudes</Link></div>
       <div className="et-pagehead" style={{ flexWrap: 'wrap' }}>
         <div>
-          <div className="et-eyebrow">Solicitud <span className="et-code">{s.numero}</span> · {s.origen === 'whatsapp' ? 'por WhatsApp' : 'cargada en la web'}</div>
+          <div className="et-eyebrow">Solicitud <span className="et-code">{s.numero}</span> · {s.origen === 'whatsapp' ? 'por WhatsApp' : 'desde la app de técnicos'}</div>
           <div className="inline"><h1>{(s.cuadrillas as { nombre: string } | null)?.nombre ?? '—'} · {persona?.nombre}</h1><Badge tono={est.tono}>{est.label}</Badge></div>
           <div className="muted small" style={{ marginTop: 4 }}>Recibida {fechaHora(s.creada_en)} · Motivo: {s.motivo}{s.destinatario ? ` · Para: ${s.destinatario}` : ''}</div>
         </div>
