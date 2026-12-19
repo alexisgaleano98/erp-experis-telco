@@ -94,6 +94,7 @@ export default async function AppTecnico({ searchParams }: { searchParams: Promi
 
   return (
     <main className="tq-app">
+      {!sesion.biometria && <ActivarHuella nombre={nombreLindo} />}
       <header className="tq-head">
         <Marca />
         <h1><small>Hola,</small> {nombreLindo}</h1>
@@ -102,7 +103,6 @@ export default async function AppTecnico({ searchParams }: { searchParams: Promi
 
       {q.bienvenida && <div className="tq-alerta tq-alerta--ok">Listo, este celular quedó vinculado a tu nombre.</div>}
       {q.huella && <div className="tq-alerta tq-alerta--ok">Listo, la huella quedó activada. La próxima vez que abras la app te la va a pedir.</div>}
-      {!sesion.biometria && <ActivarHuella />}
       {q.pedido && <div className="tq-alerta tq-alerta--ok">Pedido {q.pedido} enviado. Queda pendiente de autorización: lo vas a ver abajo en Mis pedidos.</div>}
 
       <div className="tq-accion"><Link href="/t/pedir" className="tq-btn tq-btn--bloque">＋ Pedir EPP o herramienta</Link></div>

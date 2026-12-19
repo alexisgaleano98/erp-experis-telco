@@ -24,8 +24,11 @@ const IconoHuella = () => (
   </svg>
 );
 
-/** Tarjeta para activar la huella. Solo aparece si el celular la soporta y el técnico no dijo "ahora no". */
-export function ActivarHuella() {
+/**
+ * Pantalla completa para activar la huella, como en las apps del banco: aparece apenas entra,
+ * antes de ver la app. Solo si el celular la soporta y el técnico no tocó "Ahora no".
+ */
+export function ActivarHuella({ nombre }: { nombre: string }) {
   const router = useRouter();
   const [ver, setVer] = useState(false);
   const [ocupado, setOcupado] = useState(false);
@@ -38,6 +41,14 @@ export function ActivarHuella() {
     platformAuthenticatorIsAvailable().then(setVer).catch(() => {});
   }, []);
 
+  // Mientras se ve esta pantalla, la app de abajo no se mueve.
+  useEffect(() => {
+    if (!ver) return;
+    const antes = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = antes; };
+  }, [ver]);
+
   if (!ver) return null;
 
   async function activar() {
@@ -48,6 +59,7 @@ export function ActivarHuella() {
       const resp = await startRegistration({ optionsJSON: o.opciones });
       const r = await confirmarActivar(resp);
       if ('error' in r) { setError(r.error ?? ''); return; }
+      setVer(false);
       router.replace('/t?huella=1');
       router.refresh();
     } catch (e) {
@@ -58,15 +70,17 @@ export function ActivarHuella() {
   }
 
   return (
-    <section className="tq-card tq-huella-card">
-      <h2>Entrar con tu huella</h2>
-      <p>Así nadie más puede abrir la app en tu celular. Te la va a pedir una vez por turno. Si tu celular usa la cara o un PIN, sirve igual.</p>
-      {error && <div className="tq-alerta tq-alerta--crit" style={{ marginTop: 10 }}>{error}</div>}
-      <div className="tq-fila" style={{ marginTop: 12 }}>
-        <button type="button" className="tq-link" onClick={() => { try { localStorage.setItem(NO_MOSTRAR, '1'); } catch {} setVer(false); }}>Ahora no</button>
-        <button type="button" className="tq-btn tq-btn--chico" onClick={activar} disabled={ocupado}>{ocupado ? 'Esperando…' : 'Activar huella'}</button>
+    <div className="tq-ingreso tq-huella-full" role="dialog" aria-modal="true" aria-labelledby="tq-huella-titulo">
+      <div className="tq-bloqueo">
+        <div className="tq-bloqueo__icono"><IconoHuella /></div>
+        <h1 id="tq-huella-titulo">¿Querés entrar con tu huella?</h1>
+        <p>{nombre}, así nadie más puede abrir la app en tu celular. Te la va a pedir una vez por turno. Si tu celular usa la cara o un PIN, sirve igual.</p>
+        {error && <div className="tq-alerta tq-alerta--crit">{error}</div>}
+        <button type="button" className="tq-btn" onClick={activar} disabled={ocupado}>{ocupado ? 'Esperando…' : 'Activar huella'}</button>
+        <button type="button" className="tq-btn tq-btn--sec" onClick={() => { try { localStorage.setItem(NO_MOSTRAR, '1'); } catch {} setVer(false); }}>Ahora no</button>
+        <p className="tq-chico">Si elegís "Ahora no", la podés activar después desde el final de la app.</p>
       </div>
-    </section>
+    </div>
   );
 }
 

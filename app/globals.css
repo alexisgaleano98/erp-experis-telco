@@ -365,7 +365,8 @@ a.et-bell__title:hover { text-decoration: underline; }
 .tq-sugerencias button span { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
 
 /* App de técnicos: ingreso con huella */
-.tq-app > .tq-huella-card { margin: 14px 14px 0; border-color: var(--brand-lavender); }
+.tq-huella-full { position: fixed; inset: 0; z-index: 60; overflow-y: auto; }
+.tq-btn--sec { background: transparent; color: var(--ink-on-nav); border: 1.5px solid var(--brand-lavender); }
 .tq-bloqueo { display: flex; flex-direction: column; gap: 14px; margin-top: 36px; }
 .tq-bloqueo__icono { color: var(--brand-lavender); }
 .tq-bloqueo h1 { margin: 6px 0 0 !important; }
