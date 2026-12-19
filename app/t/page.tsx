@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { COOKIE_TECNICO, guardarSesion, tecnicoActual, vincular } from '@/lib/app-tecnico';
+import { COOKIE_DESBLOQUEO, COOKIE_TECNICO, guardarSesion, sesionTecnico, vincular } from '@/lib/app-tecnico';
+import { ActivarHuella, DesactivarHuella, EntrarConHuella, OfrecerHuella } from './huella/Huella';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { CONDICION_DOC, ESTADOS_SOLICITUD, diasTexto, fecha } from '@/lib/format';
 import { ESTADOS_VEHICULO, verPatente } from '@/lib/vehiculos';
@@ -20,13 +21,38 @@ async function ingresarConCodigo(form: FormData) {
 /** "No soy yo": cierra la sesión en este celular. */
 async function salir() {
   'use server';
-  (await cookies()).delete(COOKIE_TECNICO);
+  const jar = await cookies();
+  jar.delete(COOKIE_TECNICO);
+  jar.delete(COOKIE_DESBLOQUEO);
   redirect('/t');
 }
 
 const Marca = () => (
   <div className="tq-marca"><img src="/experis-x-white.png" alt="" width={28} height={28} /><span>Experis Telco</span></div>
 );
+
+const FormCodigo = () => (
+  <form action={ingresarConCodigo} className="tq-form">
+    <input name="codigo" required autoComplete="one-time-code" autoCapitalize="characters" spellCheck={false} placeholder="XXXX-XXXX" maxLength={12} aria-label="Código personal" className="tq-codigo" />
+    <button className="tq-btn" type="submit">Ingresar</button>
+  </form>
+);
+
+/** Huella activada y todavía no puesta en este turno. */
+function Bloqueo({ nombre, error }: { nombre: string; error?: string }) {
+  return (
+    <main className="tq-ingreso">
+      <Marca />
+      <EntrarConHuella nombre={nombre} />
+      {error && <div className="tq-alerta tq-alerta--crit">{error}</div>}
+      <details className="tq-ayuda">
+        <summary>¿No te anda la huella?</summary>
+        <p>Pedile a Leo o a tu supervisor un código nuevo y escribilo acá. Después podés volver a activar la huella.</p>
+        <FormCodigo />
+      </details>
+    </main>
+  );
+}
 
 function Ingreso({ error }: { error?: string }) {
   return (
@@ -35,10 +61,7 @@ function Ingreso({ error }: { error?: string }) {
       <h1>Ingresá a la app</h1>
       <p>Escribí el código personal que te pasaron. Lo usás una sola vez: después la app queda abierta en este celular.</p>
       {error && <div className="tq-alerta tq-alerta--crit">{error}</div>}
-      <form action={ingresarConCodigo} className="tq-form">
-        <input name="codigo" required autoComplete="one-time-code" autoCapitalize="characters" spellCheck={false} placeholder="XXXX-XXXX" maxLength={12} aria-label="Código personal" className="tq-codigo" />
-        <button className="tq-btn" type="submit">Ingresar</button>
-      </form>
+      <FormCodigo />
       <p className="tq-chico">¿No tenés código o se te venció? Pedíselo a Leo o a tu supervisor.</p>
     </main>
   );
@@ -46,10 +69,14 @@ function Ingreso({ error }: { error?: string }) {
 
 const ORDEN_DOC: Record<string, number> = { vencido: 0, sin_dato: 1, por_vencer: 2, vigente: 3 };
 
-export default async function AppTecnico({ searchParams }: { searchParams: Promise<{ e?: string; bienvenida?: string; pedido?: string }> }) {
+export default async function AppTecnico({ searchParams }: { searchParams: Promise<{ e?: string; bienvenida?: string; pedido?: string; huella?: string }> }) {
   const q = await searchParams;
-  const yo = await tecnicoActual();
-  if (!yo) return <Ingreso error={q.e} />;
+  const sesion = await sesionTecnico();
+  if (!sesion) return <Ingreso error={q.e} />;
+  const yo = sesion.tecnico;
+  // Los nombres están cargados de distintas formas ("APELLIDO NOMBRE" o "Nombre Apellido"): se muestra completo, prolijo.
+  const nombreLindo = yo.nombre.toLowerCase().replace(/(^|\s)\p{L}/gu, (m) => m.toUpperCase());
+  if (sesion.bloqueado) return <Bloqueo nombre={nombreLindo} error={q.e} />;
 
   const db = supabaseAdmin();
   const [{ data: cuad }, { data: autos }, { data: docs }, { data: pedidos }] = await Promise.all([
@@ -64,8 +91,6 @@ export default async function AppTecnico({ searchParams }: { searchParams: Promi
   const deCuadrilla = !propio ? (autos ?? []).find((v) => v.cuadrilla_id === yo.cuadrilla_id) : undefined;
   const documentos = (docs ?? []).sort((a, b) => (ORDEN_DOC[a.condicion] ?? 9) - (ORDEN_DOC[b.condicion] ?? 9) || String(a.vence ?? '').localeCompare(String(b.vence ?? '')));
   const aRevisar = documentos.filter((d) => d.condicion !== 'vigente').length;
-  // Los nombres están cargados de distintas formas ("APELLIDO NOMBRE" o "Nombre Apellido"): se muestra completo, prolijo.
-  const nombreLindo = yo.nombre.toLowerCase().replace(/(^|\s)\p{L}/gu, (m) => m.toUpperCase());
 
   return (
     <main className="tq-app">
@@ -76,6 +101,8 @@ export default async function AppTecnico({ searchParams }: { searchParams: Promi
       </header>
 
       {q.bienvenida && <div className="tq-alerta tq-alerta--ok">Listo, este celular quedó vinculado a tu nombre.</div>}
+      {q.huella && <div className="tq-alerta tq-alerta--ok">Listo, la huella quedó activada. La próxima vez que abras la app te la va a pedir.</div>}
+      {!sesion.biometria && <ActivarHuella />}
       {q.pedido && <div className="tq-alerta tq-alerta--ok">Pedido {q.pedido} enviado. Queda pendiente de autorización: lo vas a ver abajo en Mis pedidos.</div>}
 
       <div className="tq-accion"><Link href="/t/pedir" className="tq-btn tq-btn--bloque">＋ Pedir EPP o herramienta</Link></div>
@@ -133,6 +160,7 @@ export default async function AppTecnico({ searchParams }: { searchParams: Promi
       <footer className="tq-pie">
         <p>Versión de prueba. Pronto vas a poder recibir el vehículo y subir tus documentos desde acá.</p>
         <p>¿Algo no está bien? Avisale a Leo o a tu supervisor.</p>
+        {sesion.biometria ? <p><DesactivarHuella /></p> : <OfrecerHuella />}
         <form action={salir}><button type="submit" className="tq-link">No soy yo: salir de este celular</button></form>
       </footer>
     </main>

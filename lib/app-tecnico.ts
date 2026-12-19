@@ -27,14 +27,28 @@ export const limpiarCodigo = (c: string) => c.toUpperCase().replace(/[^A-Z0-9]/g
 
 export type Tecnico = { accesoId: number; id: string; nombre: string; cargo: string; cuadrilla_id: number | null };
 
-/** Técnico de la sesión actual, o null si este celular no está vinculado. */
-export async function tecnicoActual(): Promise<Tecnico | null> {
-  const token = (await cookies()).get(COOKIE_TECNICO)?.value;
+/** Cuánto dura la app desbloqueada con la huella antes de volver a pedirla (un turno de trabajo). */
+export const HORAS_DESBLOQUEO = 12;
+export const COOKIE_DESBLOQUEO = 'et_tec_ok';
+
+export type Sesion = {
+  tecnico: Tecnico;
+  /** El técnico activó la huella en este celular. */
+  biometria: boolean;
+  /** Tiene la huella activada pero todavía no la usó en este turno: hay que pedírsela. */
+  bloqueado: boolean;
+  bio: { credencialId: string; clavePublica: string; contador: number } | null;
+};
+
+/** Sesión de este celular (vinculado o no, bloqueado o no). null si no está vinculado. */
+export async function sesionTecnico(): Promise<Sesion | null> {
+  const jar = await cookies();
+  const token = jar.get(COOKIE_TECNICO)?.value;
   if (!token) return null;
   const db = supabaseAdmin();
   const { data } = await db
     .from('app_accesos')
-    .select('id,ultimo_uso,personal:personal_id(id,nombre,cargo,cuadrilla_id,activo)')
+    .select('id,ultimo_uso,bio_credencial_id,bio_clave_publica,bio_contador,bio_activada_en,desbloqueo_hash,desbloqueo_vence,personal:personal_id(id,nombre,cargo,cuadrilla_id,activo)')
     .eq('token_hash', huella(token))
     .is('revocado_en', null)
     .maybeSingle();
@@ -44,7 +58,29 @@ export async function tecnicoActual(): Promise<Tecnico | null> {
   if (!data.ultimo_uso || Date.now() - new Date(data.ultimo_uso).getTime() > 3600_000) {
     await db.from('app_accesos').update({ ultimo_uso: new Date().toISOString() }).eq('id', data.id);
   }
-  return { accesoId: data.id, id: p.id, nombre: p.nombre, cargo: p.cargo, cuadrilla_id: p.cuadrilla_id };
+  const biometria = Boolean(data.bio_activada_en && data.bio_credencial_id && data.bio_clave_publica);
+  const ok = jar.get(COOKIE_DESBLOQUEO)?.value;
+  const desbloqueado = Boolean(ok && data.desbloqueo_hash && data.desbloqueo_hash === huella(ok) && data.desbloqueo_vence && new Date(data.desbloqueo_vence) > new Date());
+  return {
+    tecnico: { accesoId: data.id, id: p.id, nombre: p.nombre, cargo: p.cargo, cuadrilla_id: p.cuadrilla_id },
+    biometria,
+    bloqueado: biometria && !desbloqueado,
+    bio: biometria ? { credencialId: data.bio_credencial_id!, clavePublica: data.bio_clave_publica!, contador: Number(data.bio_contador ?? 0) } : null,
+  };
+}
+
+/** Técnico de la sesión actual, o null si este celular no está vinculado o falta poner la huella. */
+export async function tecnicoActual(): Promise<Tecnico | null> {
+  const s = await sesionTecnico();
+  return s && !s.bloqueado ? s.tecnico : null;
+}
+
+/** Deja la app desbloqueada en este celular por HORAS_DESBLOQUEO. */
+export async function desbloquear(accesoId: number) {
+  const token = crypto.randomBytes(32).toString('base64url');
+  const vence = new Date(Date.now() + HORAS_DESBLOQUEO * 3600_000);
+  await supabaseAdmin().from('app_accesos').update({ desbloqueo_hash: huella(token), desbloqueo_vence: vence.toISOString() }).eq('id', accesoId);
+  (await cookies()).set(COOKIE_DESBLOQUEO, token, { httpOnly: true, secure: true, sameSite: 'strict', path: '/', maxAge: HORAS_DESBLOQUEO * 3600 });
 }
 
 /**

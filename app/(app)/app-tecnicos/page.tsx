@@ -10,7 +10,7 @@ import { CARGOS_APP, DIAS_CODIGO, huella, nuevoCodigo, puedeUsarApp, verCodigo }
 import { fecha, fechaHora } from '@/lib/format';
 
 type Persona = { id: string; nombre: string; cargo: string; cuadrilla_id: number | null; telefono_whatsapp: string | null };
-type Acceso = { id: number; personal_id: string; codigo_hash: string | null; codigo_vence: string | null; token_hash: string | null; vinculado_en: string | null; ultimo_uso: string | null; revocado_en: string | null };
+type Acceso = { id: number; personal_id: string; codigo_hash: string | null; codigo_vence: string | null; token_hash: string | null; vinculado_en: string | null; ultimo_uso: string | null; revocado_en: string | null; bio_activada_en: string | null };
 
 /** Genera un código nuevo para una persona. Los códigos sin usar que tenía quedan anulados. */
 async function generar(form: FormData) {
@@ -52,7 +52,7 @@ export default async function AppTecnicos({ searchParams }: { searchParams: Prom
   const [{ data: gente }, { data: cuadrillas }, { data: accesos }] = await Promise.all([
     sb.from('personal').select('id,nombre,cargo,cuadrilla_id,telefono_whatsapp').eq('activo', true).in('cargo', CARGOS_APP).order('cargo').order('nombre'),
     sb.from('cuadrillas').select('id,nombre'),
-    sb.from('app_accesos').select('id,personal_id,codigo_hash,codigo_vence,token_hash,vinculado_en,ultimo_uso,revocado_en').is('revocado_en', null),
+    sb.from('app_accesos').select('id,personal_id,codigo_hash,codigo_vence,token_hash,vinculado_en,ultimo_uso,revocado_en,bio_activada_en').is('revocado_en', null),
   ]);
   const personas = (gente ?? []) as Persona[];
   const nombreCuadrilla = new Map((cuadrillas ?? []).map((c) => [c.id, c.nombre]));
@@ -106,7 +106,7 @@ export default async function AppTecnicos({ searchParams }: { searchParams: Prom
                   <td style={{ fontWeight: 600 }}>{p.nombre}</td>
                   <td>{p.cargo}</td>
                   <td>{p.cuadrilla_id ? nombreCuadrilla.get(p.cuadrilla_id) : '—'}</td>
-                  <td>{s ? <><Badge tono="ok">Instalada</Badge><span className="muted small"> · usó la app {fechaHora(s.ultimo_uso ?? s.vinculado_en)}</span></>
+                  <td>{s ? <><Badge tono="ok">Instalada</Badge>{s.bio_activada_en && <span className="muted small"> · con huella</span>}<span className="muted small"> · usó la app {fechaHora(s.ultimo_uso ?? s.vinculado_en)}</span></>
                     : c ? <><Badge tono="warn">Código enviado</Badge><span className="muted small"> · vence {fecha(c.codigo_vence)}</span></>
                     : <Badge tono="neutral">Sin acceso</Badge>}</td>
                   <td>
