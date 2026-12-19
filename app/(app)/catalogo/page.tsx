@@ -12,9 +12,13 @@ type SB = Awaited<ReturnType<typeof supabaseServer>>;
 
 async function guardarUno(sb: SB, form: FormData) {
   const id = Number(form.get('id'));
-  const datos = {
-    stock: Number(form.get('stock')), talles: talles(form.get('talles')), activo: form.get('activo') === 'on',
-  };
+  const t = talles(form.get('talles'));
+  // Ropa: un casillero por talle (st__39, st__41…); el total lo calcula la base.
+  const porTalle: Record<string, number> = {};
+  for (const x of t) porTalle[x] = Math.max(0, Number(form.get(`st__${x}`) || 0) || 0);
+  const datos = t.length
+    ? { talles: t, stock_talles: porTalle, activo: form.get('activo') === 'on' }
+    : { stock: Number(form.get('stock')), talles: t, stock_talles: {}, activo: form.get('activo') === 'on' };
   const { error } = await sb.from('catalogo_items').update(datos).eq('id', id);
   if (error) return errorTexto(error);
   await sb.rpc('auditar', { p_accion: 'actualizó stock', p_entidad: 'catálogo', p_entidad_id: String(id), p_detalle: datos });
@@ -78,7 +82,7 @@ async function crear(form: FormData) {
   volver('/catalogo', { ok: 'Ítem agregado. Ya aparece en la app de técnicos.' });
 }
 
-type It = { id: number; nombre: string; tipo: string; talles: string[]; stock: number; stock_minimo: number; ubicacion: string | null; activo: boolean };
+type It = { id: number; nombre: string; tipo: string; talles: string[]; stock: number; stock_talles: Record<string, number>; activo: boolean };
 
 export default async function Catalogo({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const perfil = await getPerfil();
@@ -89,7 +93,7 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
   const items = (data ?? []) as It[];
   return (
     <>
-      <PageHead eyebrow="Depósito" title="Catálogo y stock de EPP y herramientas" sub="Lo activo aparece en la app de técnicos. Stock: cuántos hay en el depósito (0 = no tenemos). Baja solo al autorizar un pedido. Talles, solo para la ropa." />
+      <PageHead eyebrow="Depósito" title="Catálogo y stock de EPP y herramientas" sub="Lo activo aparece en la app de técnicos. Stock: cuántos hay en el depósito (0 = no tenemos). En la ropa se carga por talle. Baja solo al autorizar un pedido." />
       <Flash ok={q.ok} error={q.error} />
       <div className="et-table-wrap">
         <table className="et-table">
@@ -97,17 +101,22 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
           <tbody>
             {items.map((i) => (
               <tr key={i.id}>
-                <td style={{ fontWeight: 600 }}>{i.nombre} {i.activo ? <Badge tono={i.stock > 0 ? 'ok' : 'crit'}>{i.stock > 0 ? 'En stock' : 'Sin stock'}</Badge> : null}</td>
+                <td style={{ fontWeight: 600 }}>{i.nombre} {i.activo ? <Badge tono={i.stock > 0 ? 'ok' : 'crit'}>{i.stock > 0 ? 'En stock' : 'Sin stock'}</Badge> : null}{i.talles.length > 0 && i.stock > 0 && <div className="muted small" style={{ fontWeight: 400 }}>Hay: {i.talles.filter((t) => (i.stock_talles?.[t] ?? 0) > 0).join(', ')}</div>}</td>
                 <td>{i.tipo}</td>
                 {puede ? (
                   <>
                     <td><input form={`f${i.id}`} className="et-input" name="talles" defaultValue={i.talles.join(', ')} style={{ height: 32, width: 180 }} aria-label="Talles" /></td>
-                    <td className="is-num"><input form={`f${i.id}`} className="et-input" name="stock" type="number" min={0} defaultValue={i.stock} style={{ height: 32, width: 72, textAlign: 'right' }} aria-label="Stock" /></td>
+                    <td className="is-num">{i.talles.length ? (
+                      <div className="cat-talles">
+                        {i.talles.map((t) => <label key={t}><span>{t}</span><input form={`f${i.id}`} className="et-input" name={`st__${t}`} type="number" min={0} defaultValue={i.stock_talles?.[t] ?? 0} aria-label={`Stock talle ${t}`} /></label>)}
+                        <b>Total {i.stock}</b>
+                      </div>
+                    ) : <input form={`f${i.id}`} className="et-input" name="stock" type="number" min={0} defaultValue={i.stock} style={{ height: 32, width: 72, textAlign: 'right' }} aria-label="Stock" />}</td>
                     <td><input form={`f${i.id}`} type="checkbox" name="activo" defaultChecked={i.activo} aria-label="Activo" /></td>
                     <td><div className="inline" style={{ gap: 6, flexWrap: 'nowrap' }}><form id={`f${i.id}`} data-fila={i.id} action={guardar}><input type="hidden" name="id" value={i.id} /><input type="hidden" name="nombre" value={i.nombre} /><button className="et-btn et-btn--secondary et-btn--sm" type="submit">Guardar</button></form><BotonEliminar id={i.id} nombre={i.nombre} action={eliminar} mensaje={`¿Eliminar “${i.nombre}” del catálogo?\n\nNo se puede deshacer. Si ya se pidió en alguna solicitud, en vez de borrarlo lo dejo inactivo para no perder el historial.\n\nSi solo querés que no aparezca en la app, alcanza con destildar "Activo" y guardar.`} /></div></td>
                   </>
                 ) : (
-                  <><td>{i.talles.join(', ') || '—'}</td><td className="is-num">{i.stock}</td><td>{i.activo ? 'Sí' : 'No'}</td><td /></>
+                  <><td>{i.talles.join(', ') || '—'}</td><td className="is-num">{i.talles.length ? <span className="small">{i.talles.filter((t) => (i.stock_talles?.[t] ?? 0) > 0).map((t) => `${t}: ${i.stock_talles[t]}`).join(' · ') || '0'}</span> : i.stock}</td><td>{i.activo ? 'Sí' : 'No'}</td><td /></>
                 )}
               </tr>
             ))}

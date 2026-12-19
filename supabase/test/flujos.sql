@@ -14,7 +14,7 @@ grant select, insert, update, delete on all tables in schema public to authentic
 grant usage on all sequences in schema public to authenticated;
 
 insert into personal (nombre,cargo,cuadrilla_id,telefono_whatsapp) values ('Ramiro Godoy','T. Leader',3,'5491100000001'),('Diego Salas','Torrista',2,'5491100000002');
-update catalogo_items set stock=3 where nombre='Arnés de cuerpo completo';
+update catalogo_items set stock_talles='{"L":3}' where nombre='Arnés de cuerpo completo';  -- stock por talle: 3 del L
 insert into solicitudes (solicitante_id,cuadrilla_id,motivo) select id,3,'Rotura' from personal where nombre='Ramiro Godoy';
 insert into solicitud_items (solicitud_id,item_id,descripcion,talle,cantidad_pedida) values
  (1,(select id from catalogo_items where nombre='Arnés de cuerpo completo'),'Arnés de cuerpo completo','L',1),
@@ -97,3 +97,18 @@ do $$ begin perform asignar_roles(auth.uid(),'{admin}'); raise exception 'FALLO'
   if sqlerrm like 'FALLO%' then raise; end if; raise notice 'OK 14: %', sqlerrm; end $$;
 reset role;
 select actor, accion, entidad_id from auditoria order by id;
+-- 20) Ropa: el stock es por talle. Botín 39 hay, Remera M no hay.
+reset role;
+update catalogo_items set stock_talles='{"39":2,"41":1,"99":5}' where nombre='Botín punta plástica';
+do $$ begin if (select stock from catalogo_items where nombre='Botín punta plástica')<>3 then raise exception 'FALLO total por talle'; end if; raise notice 'OK 20: total = suma de talles (3), talle inexistente ignorado'; end $$;
+insert into solicitudes (solicitante_id,cuadrilla_id,motivo) select id,3,'Rotura' from personal where nombre='Ramiro Godoy';
+insert into solicitud_items (solicitud_id,item_id,descripcion,talle,cantidad_pedida) values
+ ((select max(id) from solicitudes),(select id from catalogo_items where nombre='Botín punta plástica'),'Botín punta plástica','39',1),
+ ((select max(id) from solicitudes),(select id from catalogo_items where nombre='Remera'),'Remera','M',1);
+set role authenticated; select pg_temp.como('alexis@x.com');
+do $$ declare e text; begin e := autorizar_solicitud((select max(id) from solicitudes),'[]');
+  if (select origen from solicitud_items where descripcion='Botín punta plástica' and solicitud_id=(select max(id) from solicitudes))<>'stock' then raise exception 'FALLO botín 39'; end if;
+  if (select origen from solicitud_items where descripcion='Remera' and solicitud_id=(select max(id) from solicitudes))<>'compra' then raise exception 'FALLO remera M'; end if;
+  if (select (stock_talles->>'39')::int from catalogo_items where nombre='Botín punta plástica')<>1 then raise exception 'FALLO reserva talle'; end if;
+  if (select stock from catalogo_items where nombre='Botín punta plástica')<>2 then raise exception 'FALLO total'; end if;
+  raise notice 'OK 21: botín 39 sale de stock (2→1), remera M a compra (%)', e; end $$;

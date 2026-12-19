@@ -28,7 +28,7 @@ async function rechazar(form: FormData) {
   volver(`/solicitudes/${id}`, { ok: 'Rechazada. El team leader lo ve en la app.' });
 }
 
-type Item = { id: number; item_id: number | null; descripcion: string; talle: string | null; cantidad_pedida: number; cantidad_autorizada: number | null; origen: string | null; listo: boolean; entregado: boolean; catalogo_items: { stock: number; ubicacion: string | null } | null };
+type Item = { id: number; item_id: number | null; descripcion: string; talle: string | null; cantidad_pedida: number; cantidad_autorizada: number | null; origen: string | null; listo: boolean; entregado: boolean; catalogo_items: { stock: number; ubicacion: string | null; talles: string[]; stock_talles: Record<string, number> } | null };
 
 export default async function Solicitud({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; error?: string }> }) {
   const perfil = await getPerfil();
@@ -37,7 +37,7 @@ export default async function Solicitud({ params, searchParams }: { params: Prom
   const sb = await supabaseServer();
   const { data: s } = await sb
     .from('solicitudes')
-    .select('*,personal:solicitante_id(id,nombre,telefono_whatsapp),cuadrillas(nombre),resolvio:resuelta_por(nombre,email),solicitud_items(id,item_id,descripcion,talle,cantidad_pedida,cantidad_autorizada,origen,listo,entregado,catalogo_items(stock,ubicacion)),solicitud_fotos(storage_path),entregas(retiro_nombre,entregado_en,observacion,remitos_entrega(id,numero))')
+    .select('*,personal:solicitante_id(id,nombre,telefono_whatsapp),cuadrillas(nombre),resolvio:resuelta_por(nombre,email),solicitud_items(id,item_id,descripcion,talle,cantidad_pedida,cantidad_autorizada,origen,listo,entregado,catalogo_items(stock,ubicacion,talles,stock_talles)),solicitud_fotos(storage_path),entregas(retiro_nombre,entregado_en,observacion,remitos_entrega(id,numero))')
     .eq('id', Number(id))
     .maybeSingle();
   if (!s) notFound();
@@ -78,15 +78,18 @@ export default async function Solicitud({ params, searchParams }: { params: Prom
             <input type="hidden" name="id" value={s.id} />
             <div className="et-table-wrap" style={{ border: 0 }}>
               <table className="et-table">
-                <thead><tr><th>Ítem</th><th className="is-num">Pedido</th><th>Stock / ubicación</th><th>Última entrega</th><th className="is-num">{puedeResolver ? 'Autorizar' : 'Autorizado'}</th><th>Estado</th></tr></thead>
+                <thead><tr><th>Ítem</th><th className="is-num">Pedido</th><th>Stock</th><th>Última entrega</th><th className="is-num">{puedeResolver ? 'Autorizar' : 'Autorizado'}</th><th>Estado</th></tr></thead>
                 <tbody>
                   {items.map((i) => {
-                    const stock = i.catalogo_items?.stock;
+                    const c = i.catalogo_items;
+                    // Ropa: cuenta el stock del talle pedido.
+                    const porTalle = !!c && c.talles.length > 0;
+                    const stock = !c ? undefined : porTalle ? (i.talle ? Number(c.stock_talles?.[i.talle.toUpperCase()] ?? 0) : 0) : c.stock;
                     return (
                       <tr key={i.id}>
                         <td><div style={{ fontWeight: 600 }}>{i.descripcion}</div><div className="muted small">{i.talle ? `Talle ${i.talle}` : i.item_id ? '' : 'Fuera de catálogo'}</div></td>
                         <td className="is-num">{i.cantidad_pedida}</td>
-                        <td>{stock == null ? <span className="muted">—</span> : <span style={{ color: stock >= i.cantidad_pedida ? 'var(--status-ok)' : 'var(--status-warn)', fontWeight: 600 }}>{stock} en depósito{i.catalogo_items?.ubicacion ? ` · ${i.catalogo_items.ubicacion}` : ''}</span>}</td>
+                        <td>{stock == null ? <span className="muted">—</span> : <span style={{ color: stock >= i.cantidad_pedida ? 'var(--status-ok)' : 'var(--status-warn)', fontWeight: 600 }}>{stock} en depósito{porTalle ? (i.talle ? ` (talle ${i.talle})` : ' · falta el talle') : ''}</span>}</td>
                         <td>{i.item_id && ultima.get(i.item_id) ? fecha(ultima.get(i.item_id)!) : <span className="muted">Primera vez</span>}</td>
                         <td className="is-num">{puedeResolver ? <input className="et-input" name={`cant_${i.id}`} type="number" min={0} max={50} defaultValue={i.cantidad_pedida} style={{ width: 72, height: 32, textAlign: 'right' }} aria-label={`Cantidad a autorizar de ${i.descripcion}`} /> : i.cantidad_autorizada ?? '—'}</td>
                         <td>{i.entregado ? <Badge tono="ok">Entregado</Badge> : i.listo ? <Badge tono="info">Para retirar</Badge> : i.origen === 'compra' ? <Badge tono="info">En compra</Badge> : i.cantidad_autorizada === 0 ? <Badge tono="neutral">No autorizado</Badge> : <Badge tono="warn">Pendiente</Badge>}</td>

@@ -413,3 +413,9 @@ a.et-bell__title:hover { text-decoration: underline; }
 .veh-sug button { all: unset; box-sizing: border-box; display: flex; flex-direction: column; width: 100%; padding: 7px 8px; border-radius: 6px; cursor: pointer; font-size: 13px; }
 .veh-sug button:hover { background: var(--surface-sunken); }
 .veh-sug button span { font-size: 11.5px; color: var(--ink-muted); }
+
+/* Catálogo: stock por talle */
+.cat-talles { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; align-items: flex-end; max-width: 340px; margin-left: auto; }
+.cat-talles label { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; font-weight: 700; color: var(--ink-muted); }
+.cat-talles input { height: 30px; width: 48px; text-align: center; padding: 0 4px; }
+.cat-talles b { width: 100%; text-align: right; font-size: 12px; }
