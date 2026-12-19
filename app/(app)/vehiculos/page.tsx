@@ -3,6 +3,7 @@ import { getPerfil, tiene } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
 import { errorTexto, volver } from '@/lib/acciones';
 import { Flash, PageHead } from '@/components/ui';
+import { esEstructura } from '@/lib/personal';
 import { coincidencia, conLicenciaVigente, esLicencia, normalizarPatente, verPatente } from '@/lib/vehiculos';
 import { fecha } from '@/lib/format';
 import { VehiculoPersona, type CuadrillaVeh, type PersonaVeh } from '@/components/VehiculoPersona';
@@ -96,10 +97,10 @@ export default async function Vehiculos({ searchParams }: { searchParams: Promis
   const problemaResponsable = (v: Vehiculo): { tono: 'crit' | 'warn'; texto: string } | null => {
     const r = v.responsable_id ? persona.get(v.responsable_id) : undefined;
     if (!r && v.responsable_nombre) return { tono: 'warn', texto: `${v.responsable_nombre} no está en Personal` };
-    if (!v.cuadrilla_id) return null;
-    if (!r) return { tono: 'warn', texto: 'Sin responsable' };
-    if (r.cuadrilla_id !== v.cuadrilla_id) return { tono: 'warn', texto: `${r.nombre} ya no está en ${nombreCuadrilla.get(v.cuadrilla_id)}` };
+    if (!r) return v.cuadrilla_id ? { tono: 'warn', texto: 'Sin responsable' } : null;
     if (hayTipoLicencia && !habilitados.has(r.id)) return { tono: 'crit', texto: 'Sin licencia vigente' };
+    // Alguien de Depósito u Oficina puede tener un vehículo sin estar en una cuadrilla.
+    if (v.cuadrilla_id && r.cuadrilla_id !== v.cuadrilla_id && !esEstructura(r.cargo)) return { tono: 'warn', texto: `${r.nombre} ya no está en ${nombreCuadrilla.get(v.cuadrilla_id)}` };
     return null;
   };
   const conProblema = activos.map((v) => ({ v, pr: problemaResponsable(v) })).filter((x) => x.pr);

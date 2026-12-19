@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { coincidencia, palabras, type PersonaVeh } from '@/lib/vehiculos';
+import { esEstructura } from '@/lib/personal';
 
 export type { PersonaVeh };
 export type CuadrillaVeh = { id: number; nombre: string; vehiculo: string | null; vehiculoId: number | null };
@@ -53,9 +54,9 @@ export function VehiculoPersona({ form, vehiculoId, personas, cuadrillas, nombre
 
   let estado: { color: string; texto: string } | null = null;
   if (elegido) {
-    if (!elegido.cuadrilla_id) estado = { color: 'var(--status-warn)', texto: `${corto(elegido.cargo)} · no está en ninguna cuadrilla` };
-    else if (cuadrilla && String(elegido.cuadrilla_id) !== cuadrilla) estado = { color: 'var(--status-warn)', texto: `Es de ${nombreCuadrilla(elegido.cuadrilla_id)}, no de esta cuadrilla` };
-    else if (controlaLicencias && !elegido.licencia) estado = { color: 'var(--status-crit)', texto: `${corto(elegido.cargo)} · sin licencia vigente` };
+    if (controlaLicencias && !elegido.licencia) estado = { color: 'var(--status-crit)', texto: `${corto(elegido.cargo)} · sin licencia vigente` };
+    else if (!elegido.cuadrilla_id && !esEstructura(elegido.cargo)) estado = { color: 'var(--status-warn)', texto: `${corto(elegido.cargo)} · no está en ninguna cuadrilla` };
+    else if (elegido.cuadrilla_id && cuadrilla && String(elegido.cuadrilla_id) !== cuadrilla) estado = { color: 'var(--status-warn)', texto: `Es de ${nombreCuadrilla(elegido.cuadrilla_id)}, no de esta cuadrilla` };
     else estado = { color: 'var(--status-ok)', texto: `✓ ${corto(elegido.cargo)} en Personal${controlaLicencias ? ' · licencia vigente' : ''}` };
   } else if (texto.trim()) {
     estado = { color: 'var(--status-warn)', texto: 'No está en Personal: se guarda solo el nombre' };

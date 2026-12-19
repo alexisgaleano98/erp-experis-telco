@@ -38,3 +38,9 @@ end $$;
 drop trigger if exists personal_estructura_sin_cuadrilla on public.personal;
 create trigger personal_estructura_sin_cuadrilla before insert or update on public.personal
   for each row execute function public.estructura_sin_cuadrilla();
+
+-- Los de Depósito manejan: se les pide la licencia de conducir.
+update public.tipos_documento
+   set aplica_a_cargos = array_append(aplica_a_cargos, 'Depósito')
+ where aplica_a_cargos is not null and not ('Depósito' = any(aplica_a_cargos))
+   and (lower(nombre) like '%licencia%' or lower(nombre) like '%conducir%');
