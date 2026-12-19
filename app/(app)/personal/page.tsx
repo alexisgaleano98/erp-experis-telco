@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { CARGOS, esEstructura } from '@/lib/personal';
 import { getPerfil, tiene } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
 import { normalizar, normalizarTelefono } from '@/lib/format';
@@ -13,7 +14,6 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 import { TableroCuadrillas } from './tablero';
 
 // No hay choferes: manejan los mismos técnicos. 'Chofer' queda solo para quien ya lo tenga cargado.
-const CARGOS = ['T. Leader', 'Torrista', 'Installer', 'Chofer', 'Otro'];
 const CLAVES_FILTRO = ['vista', 'q', 'proy', 'c', 'cargo', 'estado', 'doc'] as const;
 
 /** Arma "/personal?..." con los filtros que estaban puestos, para volver a la misma vista después de guardar. */
@@ -36,7 +36,8 @@ async function guardarUna(sb: SB, form: FormData): Promise<{ error: string | nul
   if (telRaw && !tel) return { error: `el celular “${telRaw}” no parece válido. Usá código de área + número, ej. 11 2345 6789.`, nombre, nuevo: !id };
   const datos = {
     nombre, cargo: String(form.get('cargo')),
-    cuadrilla_id: form.get('cuadrilla') ? Number(form.get('cuadrilla')) : null, telefono_whatsapp: tel,
+    // Depósito y Oficina no van en cuadrillas.
+    cuadrilla_id: form.get('cuadrilla') && !esEstructura(String(form.get('cargo'))) ? Number(form.get('cuadrilla')) : null, telefono_whatsapp: tel,
     legajo: String(form.get('legajo') || '') || null, activo: id ? form.get('activo') === 'on' : true,
   };
   const { error } = id ? await sb.from('personal').update(datos).eq('id', id) : await sb.from('personal').insert(datos);
@@ -149,7 +150,7 @@ export default async function Personal({ searchParams }: { searchParams: Promise
     (!q.c || (q.c === 'sin' ? !p.cuadrilla_id : String(p.cuadrilla_id) === q.c)) &&
     (!q.cargo || p.cargo === q.cargo) &&
     (!q.estado || (q.estado === 'activos' ? p.activo : !p.activo)) &&
-    (!q.doc || (q.doc === 'bloqueados' ? !!bloqueado.get(p.id) : !bloqueado.get(p.id))) &&
+    (!q.doc || (q.doc === 'bloqueados' ? !!bloqueado.get(p.id) && !esEstructura(p.cargo) : !bloqueado.get(p.id) && !esEstructura(p.cargo))) &&
     (!busca || normalizar(p.nombre).includes(busca) || normalizar(p.legajo).includes(busca) ||
       (buscaNum.length >= 3 && (p.telefono_whatsapp ?? '').includes(buscaNum))));
   const nombreCuadrilla = new Map((cuadrillas ?? []).map((c) => [c.id, c.nombre]));
@@ -159,7 +160,7 @@ export default async function Personal({ searchParams }: { searchParams: Promise
     <>
       <td><input form={p ? `p-${p.id}` : 'nuevo'} className="et-input" name="nombre" required defaultValue={p?.nombre} placeholder="Nombre y apellido" style={{ height: 32, minWidth: 180 }} aria-label="Nombre" /></td>
       <td><select form={p ? `p-${p.id}` : 'nuevo'} className="et-select" name="cargo" defaultValue={p?.cargo ?? 'Installer'} style={{ height: 32 }} aria-label="Cargo">{CARGOS.filter((c) => c !== 'Chofer' || p?.cargo === 'Chofer').map((c) => <option key={c}>{c}</option>)}</select></td>
-      <td><select form={p ? `p-${p.id}` : 'nuevo'} className="et-select" name="cuadrilla" defaultValue={p?.cuadrilla_id ?? ''} style={{ height: 32 }} aria-label="Cuadrilla"><option value="">—</option>{opcionesCuadrilla(p?.cuadrilla_id)}</select></td>
+      <td>{p && esEstructura(p.cargo) ? <span className="muted small">No va en cuadrilla</span> : <select form={p ? `p-${p.id}` : 'nuevo'} className="et-select" name="cuadrilla" defaultValue={p?.cuadrilla_id ?? ''} style={{ height: 32 }} aria-label="Cuadrilla"><option value="">—</option>{opcionesCuadrilla(p?.cuadrilla_id)}</select>}</td>
       <td><input form={p ? `p-${p.id}` : 'nuevo'} className="et-input" name="telefono" defaultValue={p?.telefono_whatsapp ? `+${p.telefono_whatsapp}` : ''} placeholder="11 2345 6789" style={{ height: 32, width: 150 }} aria-label="Celular de WhatsApp" /></td>
       <td><input form={p ? `p-${p.id}` : 'nuevo'} className="et-input" name="legajo" defaultValue={p?.legajo ?? ''} style={{ height: 32, width: 100 }} aria-label="Legajo" /></td>
     </>
@@ -190,11 +191,11 @@ export default async function Personal({ searchParams }: { searchParams: Promise
               <tr key={p.id} style={p.activo ? undefined : { opacity: 0.55 }}>
                 {fila(p)}
                 <td><input form={`p-${p.id}`} type="checkbox" name="activo" defaultChecked={p.activo} aria-label="Activo" /></td>
-                <td><Link href={`/documentacion/${p.id}`}>{bloqueado.get(p.id) ? <Badge tono="crit">Bloqueado</Badge> : <Badge tono="ok">Habilitado</Badge>}</Link></td>
+                <td>{esEstructura(p.cargo) ? <Badge tono="neutral">No requiere</Badge> : <Link href={`/documentacion/${p.id}`}>{bloqueado.get(p.id) ? <Badge tono="crit">Bloqueado</Badge> : <Badge tono="ok">Habilitado</Badge>}</Link>}</td>
                 <td><div className="inline" style={{ gap: 6, flexWrap: 'nowrap' }}><form id={`p-${p.id}`} data-fila={p.id} action={guardar}><input type="hidden" name="id" value={p.id} /><input type="hidden" name="filtros" value={filtros} /><button className="et-btn et-btn--secondary et-btn--sm" type="submit">Guardar</button></form><Link className="et-btn et-btn--ghost et-btn--sm" href={`/documentacion/${p.id}`}>Ver</Link><BotonEliminar id={p.id} nombre={p.nombre} action={eliminar} filtros={filtros} /></div></td>
               </tr>
             ) : (
-              <tr key={p.id}><td style={{ fontWeight: 600 }}>{p.nombre}</td><td>{p.cargo}</td><td>{p.cuadrilla_id ? nombreCuadrilla.get(p.cuadrilla_id) : '—'}{p.cuadrilla_id && proyectoDe.get(p.cuadrilla_id) ? <div className="muted small">{nombreProyecto.get(proyectoDe.get(p.cuadrilla_id)!)}</div> : null}</td><td>{p.telefono_whatsapp ? `+${p.telefono_whatsapp}` : '—'}</td><td>{p.legajo ?? '—'}</td><td>{p.activo ? 'Sí' : 'No'}</td><td><Link href={`/documentacion/${p.id}`}>{bloqueado.get(p.id) ? <Badge tono="crit">Bloqueado</Badge> : <Badge tono="ok">Habilitado</Badge>}</Link></td><td><Link className="et-btn et-btn--ghost et-btn--sm" href={`/documentacion/${p.id}`}>Ver</Link></td></tr>
+              <tr key={p.id}><td style={{ fontWeight: 600 }}>{p.nombre}</td><td>{p.cargo}</td><td>{p.cuadrilla_id ? nombreCuadrilla.get(p.cuadrilla_id) : '—'}{p.cuadrilla_id && proyectoDe.get(p.cuadrilla_id) ? <div className="muted small">{nombreProyecto.get(proyectoDe.get(p.cuadrilla_id)!)}</div> : null}</td><td>{p.telefono_whatsapp ? `+${p.telefono_whatsapp}` : '—'}</td><td>{p.legajo ?? '—'}</td><td>{p.activo ? 'Sí' : 'No'}</td><td>{esEstructura(p.cargo) ? <Badge tono="neutral">No requiere</Badge> : <Link href={`/documentacion/${p.id}`}>{bloqueado.get(p.id) ? <Badge tono="crit">Bloqueado</Badge> : <Badge tono="ok">Habilitado</Badge>}</Link>}</td><td><Link className="et-btn et-btn--ghost et-btn--sm" href={`/documentacion/${p.id}`}>Ver</Link></td></tr>
             ))}
             {lista.length === 0 && <tr><td colSpan={8} className="muted" style={{ textAlign: 'center', padding: 16 }}>Nadie coincide con la búsqueda.</td></tr>}
             {puede && (

@@ -1,4 +1,5 @@
 import { Fragment } from 'react';
+import { CARGOS, CARGOS_CAMPO, CARGOS_ESTRUCTURA } from '@/lib/personal';
 import { requireRol } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
 import { errorTexto, volver } from '@/lib/acciones';
@@ -8,7 +9,6 @@ import { GuardarTodo } from '@/components/GuardarTodo';
 import { filasDe } from '@/lib/filas';
 
 const VALIDADORES = [['ehs', 'EHS'], ['administracion', 'Administración'], ['deposito', 'Depósito'], ['admin', 'Administrador']];
-const CARGOS = ['T. Leader', 'Torrista', 'Installer', 'Chofer', 'Otro'];
 
 async function guardarTipo(form: FormData) {
   'use server';
@@ -22,7 +22,8 @@ async function guardarTipo(form: FormData) {
     rol_validador: String(form.get('validador')),
     bloquea: form.get('bloquea') === 'on',
     activo: id ? form.get('activo') === 'on' : true,
-    aplica_a_cargos: cargos.length === 0 || cargos.length === CARGOS.length ? null : cargos,
+    // Todos los de campo y ninguno de estructura = "para todos" (vacío). Depósito y Oficina solo si se tildan.
+    aplica_a_cargos: cargos.length === 0 || (CARGOS_CAMPO.every((c) => cargos.includes(c)) && !cargos.some((c) => CARGOS_ESTRUCTURA.includes(c))) ? null : cargos,
   };
   const sb = await supabaseServer();
   const { error } = id ? await sb.from('tipos_documento').update(datos).eq('id', id) : await sb.from('tipos_documento').insert({ ...datos, orden: 99 });
@@ -161,7 +162,7 @@ export default async function Configuracion({ searchParams }: { searchParams: Pr
       </div>
       <div className="inline small" style={{ gap: 12 }}>
         <span className="muted">Aplica a:</span>
-        {CARGOS.map((c) => <label key={c} className="inline" style={{ gap: 4 }}><input type="checkbox" name={`cargo_${c}`} defaultChecked={!t?.aplica_a_cargos || t.aplica_a_cargos.includes(c)} />{c}</label>)}
+        {CARGOS.map((c) => <label key={c} className="inline" style={{ gap: 4 }}><input type="checkbox" name={`cargo_${c}`} defaultChecked={t?.aplica_a_cargos ? t.aplica_a_cargos.includes(c) : !CARGOS_ESTRUCTURA.includes(c)} />{c}</label>)}
         <span style={{ width: 1, height: 16, background: 'var(--border)' }} />
         <label className="inline" style={{ gap: 4 }}><input type="checkbox" name="bloquea" defaultChecked={t?.bloquea ?? true} />Vencido bloquea para campo</label>
         {t && <label className="inline" style={{ gap: 4 }}><input type="checkbox" name="activo" defaultChecked={t.activo} />Activo</label>}

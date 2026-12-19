@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { esEstructura } from '@/lib/personal';
 import { getPerfil, tiene } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
 import { errorTexto, volver } from '@/lib/acciones';
@@ -87,7 +88,8 @@ export async function TableroCuadrillas({ editar }: { editar?: string }) {
   const miembrosDe = new Map<number, Persona[]>();
   for (const p of personas) if (p.cuadrilla_id) miembrosDe.set(p.cuadrilla_id, [...(miembrosDe.get(p.cuadrilla_id) ?? []), p]);
   const existe = new Set(cuadrillas.map((c) => c.id));
-  const libres = personas.filter((p) => !p.cuadrilla_id || !existe.has(p.cuadrilla_id));
+  // Depósito y Oficina no van en cuadrillas: no cuentan como "sin cuadrilla".
+  const libres = personas.filter((p) => (!p.cuadrilla_id || !existe.has(p.cuadrilla_id)) && !esEstructura(p.cargo));
   // Se muestran las activas y las inactivas que todavía tienen gente (para que no queden escondidas).
   const visibles = cuadrillas.filter((c) => c.activa || (miembrosDe.get(c.id)?.length ?? 0) > 0);
   const nombreProyecto = new Map(proyectos.map((pr) => [pr.id, pr.nombre]));

@@ -54,5 +54,7 @@ export function normalizarCargo(v: string) {
   if (c.includes('torr')) return 'Torrista';
   if (c.includes('install') || c.includes('instal')) return 'Installer';
   if (c.includes('chofer')) return 'Chofer';
+  if (c.includes('deposito') || c.includes('almacen') || c.includes('warehouse')) return 'Depósito';
+  if (c.includes('oficina') || c.includes('administra') || c.includes('document') || c.includes('ehs')) return 'Oficina';
   return 'Otro';
 }
