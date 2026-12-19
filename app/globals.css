@@ -414,8 +414,15 @@ a.et-bell__title:hover { text-decoration: underline; }
 .veh-sug button:hover { background: var(--surface-sunken); }
 .veh-sug button span { font-size: 11.5px; color: var(--ink-muted); }
 
-/* Catálogo: stock por talle */
-.cat-talles { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; align-items: flex-end; max-width: 340px; margin-left: auto; }
-.cat-talles label { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; font-weight: 700; color: var(--ink-muted); }
-.cat-talles input { height: 30px; width: 48px; text-align: center; padding: 0 4px; }
-.cat-talles b { width: 100%; text-align: right; font-size: 12px; }
+/* Catálogo: stock por talle (resumen en la fila; los casilleros se abren en un panel) */
+.cat-talles { position: relative; display: inline-block; text-align: left; }
+.cat-talles summary { list-style: none; display: flex; align-items: center; gap: 8px; cursor: pointer; white-space: nowrap; }
+.cat-talles summary::-webkit-details-marker { display: none; }
+.cat-talles__total { min-width: 26px; text-align: right; font-weight: 700; }
+.cat-talles__res { font-size: 12px; color: var(--ink-muted); max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+.cat-talles__btn { font-size: 12px; font-weight: 600; color: var(--accent); border: 1px solid var(--border-strong); border-radius: 8px; padding: 3px 8px; background: var(--surface-card); }
+.cat-talles[open] .cat-talles__btn { background: var(--surface-sunken); }
+.cat-talles__panel { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; display: grid; gap: 6px; padding: 10px; background: var(--surface-card); border: 1px solid var(--border-strong); border-radius: 10px; box-shadow: 0 10px 26px rgba(17,16,42,.16); }
+.cat-talles__panel label { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; font-weight: 700; color: var(--ink-muted); }
+.cat-talles__panel input { height: 32px; width: 46px; text-align: center; padding: 0 2px; }
+.cat-talles__panel p { grid-column: 1 / -1; margin: 2px 0 0; font-size: 11px; color: var(--ink-muted); white-space: nowrap; }

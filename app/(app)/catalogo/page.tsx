@@ -107,10 +107,17 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
                   <>
                     <td><input form={`f${i.id}`} className="et-input" name="talles" defaultValue={i.talles.join(', ')} style={{ height: 32, width: 180 }} aria-label="Talles" /></td>
                     <td className="is-num">{i.talles.length ? (
-                      <div className="cat-talles">
-                        {i.talles.map((t) => <label key={t}><span>{t}</span><input form={`f${i.id}`} className="et-input" name={`st__${t}`} type="number" min={0} defaultValue={i.stock_talles?.[t] ?? 0} aria-label={`Stock talle ${t}`} /></label>)}
-                        <b>Total {i.stock}</b>
-                      </div>
+                      <details className="cat-talles">
+                        <summary>
+                          <span className="cat-talles__total">{i.stock}</span>
+                          <span className="cat-talles__res">{i.talles.filter((t) => (i.stock_talles?.[t] ?? 0) > 0).map((t) => `${t}: ${i.stock_talles[t]}`).join(' · ') || 'por talle'}</span>
+                          <span className="cat-talles__btn">Editar ▾</span>
+                        </summary>
+                        <div className="cat-talles__panel" style={{ gridTemplateColumns: `repeat(${Math.min(i.talles.length, 8)}, 46px)` }}>
+                          {i.talles.map((t) => <label key={t}><span>{t}</span><input form={`f${i.id}`} className="et-input" name={`st__${t}`} type="number" min={0} defaultValue={i.stock_talles?.[t] ?? 0} aria-label={`Stock talle ${t}`} /></label>)}
+                          <p>Cargá cuántos hay de cada talle y tocá Guardar.</p>
+                        </div>
+                      </details>
                     ) : <input form={`f${i.id}`} className="et-input" name="stock" type="number" min={0} defaultValue={i.stock} style={{ height: 32, width: 72, textAlign: 'right' }} aria-label="Stock" />}</td>
                     <td><input form={`f${i.id}`} type="checkbox" name="activo" defaultChecked={i.activo} aria-label="Activo" /></td>
                     <td><div className="inline" style={{ gap: 6, flexWrap: 'nowrap' }}><form id={`f${i.id}`} data-fila={i.id} action={guardar}><input type="hidden" name="id" value={i.id} /><input type="hidden" name="nombre" value={i.nombre} /><button className="et-btn et-btn--secondary et-btn--sm" type="submit">Guardar</button></form><BotonEliminar id={i.id} nombre={i.nombre} action={eliminar} mensaje={`¿Eliminar “${i.nombre}” del catálogo?\n\nNo se puede deshacer. Si ya se pidió en alguna solicitud, en vez de borrarlo lo dejo inactivo para no perder el historial.\n\nSi solo querés que no aparezca en la app, alcanza con destildar "Activo" y guardar.`} /></div></td>
