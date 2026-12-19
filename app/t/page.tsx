@@ -3,6 +3,8 @@ import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { COOKIE_DESBLOQUEO, COOKIE_TECNICO, guardarSesion, sesionTecnico, vincular } from '@/lib/app-tecnico';
 import { ActivarHuella, DesactivarHuella, EntrarConHuella, OfrecerHuella } from './huella/Huella';
+import { ActivarAvisos, EstadoAvisos } from './avisos/Avisos';
+import { clavesPush } from '@/lib/push';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { CONDICION_DOC, ESTADOS_SOLICITUD, diasTexto, fecha } from '@/lib/format';
 import { ESTADOS_VEHICULO, verPatente } from '@/lib/vehiculos';
@@ -79,6 +81,7 @@ export default async function AppTecnico({ searchParams }: { searchParams: Promi
   if (sesion.bloqueado) return <Bloqueo nombre={nombreLindo} error={q.e} />;
 
   const db = supabaseAdmin();
+  const clave = (await clavesPush().catch(() => null))?.publica ?? '';
   const [{ data: cuad }, { data: autos }, { data: docs }, { data: pedidos }] = await Promise.all([
     yo.cuadrilla_id ? db.from('cuadrillas').select('nombre').eq('id', yo.cuadrilla_id).maybeSingle() : Promise.resolve({ data: null }),
     db.from('vehiculos').select('id,patente,descripcion,estado,asignado_desde,cuadrilla_id,responsable_id,personal:responsable_id(nombre)').eq('activo', true)
@@ -105,6 +108,7 @@ export default async function AppTecnico({ searchParams }: { searchParams: Promi
       {q.huella && <div className="tq-alerta tq-alerta--ok">Listo, la huella quedó activada. La próxima vez que abras la app te la va a pedir.</div>}
       {q.pedido && <div className="tq-alerta tq-alerta--ok">Pedido {q.pedido} enviado. Queda pendiente de autorización: lo vas a ver abajo en Mis pedidos.</div>}
 
+      {clave && <ActivarAvisos clave={clave} />}
       <div className="tq-accion"><Link href="/t/pedir" className="tq-btn tq-btn--bloque">＋ Pedir EPP o herramienta</Link></div>
 
       <section className="tq-card">
@@ -161,6 +165,7 @@ export default async function AppTecnico({ searchParams }: { searchParams: Promi
         <p>Versión de prueba. Pronto vas a poder recibir el vehículo y subir tus documentos desde acá.</p>
         <p>¿Algo no está bien? Avisale a Leo o a tu supervisor.</p>
         {sesion.biometria ? <p><DesactivarHuella /></p> : <OfrecerHuella />}
+        {clave && <EstadoAvisos clave={clave} />}
         <form action={salir}><button type="submit" className="tq-link">No soy yo: salir de este celular</button></form>
       </footer>
     </main>

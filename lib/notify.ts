@@ -1,6 +1,7 @@
 import { supabaseAdmin } from './supabase/admin';
 import { fecha } from './format';
 import { enviarAviso } from './whatsapp/client';
+import { avisarPersona, avisoPedido } from './push';
 
 type Item = { descripcion: string; talle: string | null; cantidad_autorizada: number | null; origen: string | null; listo: boolean; entregado: boolean };
 
@@ -31,21 +32,26 @@ export function textoSolicitud(numero: string, estado: string, items: Item[], co
   return { titulo, detalle, texto: `${numero} ${titulo}${por}.\n${detalle}` };
 }
 
+/** Avisa al que hizo el pedido cómo quedó: al celular (app de técnicos) y, si está configurado, por WhatsApp. */
 export async function notificarSolicitud(solicitudId: number) {
   try {
     const db = supabaseAdmin();
     const { data: s } = await db
       .from('solicitudes')
-      .select('numero,estado,comentario_resolucion,personal:solicitante_id(telefono_whatsapp),resolvio:resuelta_por(nombre,email),solicitud_items(descripcion,talle,cantidad_autorizada,origen,listo,entregado)')
+      .select('numero,estado,comentario_resolucion,solicitante_id,personal:solicitante_id(telefono_whatsapp),resolvio:resuelta_por(nombre,email),solicitud_items(descripcion,talle,cantidad_autorizada,origen,listo,entregado)')
       .eq('id', solicitudId)
       .single();
-    const tel = (s?.personal as unknown as { telefono_whatsapp: string | null } | null)?.telefono_whatsapp;
-    if (!s || !tel) return;
+    if (!s) return;
+    const items = s.solicitud_items as Item[];
+    const push = avisoPedido(s.numero, s.estado, items, s.comentario_resolucion);
+    if (push && s.solicitante_id) await avisarPersona(s.solicitante_id, push);
+    const tel = (s.personal as unknown as { telefono_whatsapp: string | null } | null)?.telefono_whatsapp;
+    if (!tel || !process.env.WHATSAPP_TOKEN) return;
     const r = (s.resolvio as unknown as { nombre: string | null; email: string } | null);
-    const t = textoSolicitud(s.numero, s.estado, s.solicitud_items as Item[], s.comentario_resolucion, r ? r.nombre ?? r.email : null);
+    const t = textoSolicitud(s.numero, s.estado, items, s.comentario_resolucion, r ? r.nombre ?? r.email : null);
     await enviarAviso(tel, process.env.WHATSAPP_TEMPLATE_SOLICITUD, [s.numero, t.titulo, t.detalle], t.texto);
   } catch (err) {
-    console.error('No se pudo avisar por WhatsApp', err);
+    console.error('No se pudo avisar del pedido', err);
   }
 }
 

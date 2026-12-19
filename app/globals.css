@@ -426,3 +426,6 @@ a.et-bell__title:hover { text-decoration: underline; }
 .cat-talles__panel label { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; font-weight: 700; color: var(--ink-muted); }
 .cat-talles__panel input { height: 32px; width: 46px; text-align: center; padding: 0 2px; }
 .cat-talles__panel p { grid-column: 1 / -1; margin: 2px 0 0; font-size: 11px; color: var(--ink-muted); white-space: nowrap; }
+
+/* App de técnicos: avisos */
+.tq-app > .tq-avisos { margin: 14px 14px 0; border-color: var(--brand-lavender); }
