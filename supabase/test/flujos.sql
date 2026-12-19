@@ -30,7 +30,7 @@ set role authenticated; select pg_temp.como('deposito@x.com');
 do $$ begin perform autorizar_solicitud(1,'[]'); raise exception 'FALLO: depósito autorizó'; exception when others then
   if sqlerrm like 'FALLO%' then raise; end if; raise notice 'OK 1: depósito no autoriza (%)', sqlerrm; end $$;
 -- 2) Depósito NO puede entregar algo pendiente
-do $$ begin perform registrar_entrega(1,'Ramiro'); raise exception 'FALLO: entregó pendiente'; exception when others then
+do $$ begin perform generar_remito_entrega(1,'Ramiro'); raise exception 'FALLO: entregó pendiente'; exception when others then
   if sqlerrm like 'FALLO%' then raise; end if; raise notice 'OK 2: no se entrega lo pendiente (%)', sqlerrm; end $$;
 -- 3) Marcelo autoriza: arnés sale de stock, cabo a compra
 select pg_temp.como('marcelo@x.com');
@@ -41,9 +41,36 @@ do $$ begin perform autorizar_solicitud(1,'[]'); raise exception 'FALLO doble'; 
   if sqlerrm like 'FALLO%' then raise; end if; raise notice 'OK 5: %', sqlerrm; end $$;
 -- 6) Depósito entrega lo listo (arnés), queda en compra el cabo
 select pg_temp.como('deposito@x.com');
-do $$ declare e text; begin e := registrar_entrega(1,'Ramiro Godoy'); if e<>'en_compra' then raise exception 'FALLO %',e; end if; raise notice 'OK 6: entrega parcial, sigue %', e; end $$;
+-- 6a) Sin remito ya no se puede entregar directo
+do $$ begin perform registrar_entrega(1,'Ramiro Godoy'); raise exception 'FALLO: entregó sin remito'; exception when others then
+  if sqlerrm like 'FALLO%' then raise; end if; raise notice 'OK 6a: sin remito no se entrega (%)', sqlerrm; end $$;
+-- 6b) Generar el remito no entrega nada todavía
+do $$ declare r bigint; begin r := generar_remito_entrega(1,'Ramiro Godoy');
+  if (select count(*) from solicitud_items where solicitud_id=1 and entregado)<>0 then raise exception 'FALLO: entregó al generar'; end if;
+  if (select numero from remitos_entrega where id=r)<>'REM-0001' then raise exception 'FALLO numero'; end if;
+  if jsonb_array_length((select items from remitos_entrega where id=r))<>1 then raise exception 'FALLO items'; end if;
+  raise notice 'OK 6b: remito REM-0001 generado, nada entregado'; end $$;
+-- 6c) Generar otro anula el anterior sin firmar
+do $$ declare r bigint; begin r := generar_remito_entrega(1,'Ramiro Godoy','con casco');
+  if (select count(*) from remitos_entrega where solicitud_id=1 and anulado_en is null)<>1 then raise exception 'FALLO anular'; end if;
+  raise notice 'OK 6c: el anterior quedó anulado'; end $$;
+-- 6d) No se cierra sin archivo; con el remito anulado tampoco
+do $$ begin perform cerrar_remito_entrega((select max(id) from remitos_entrega),''); raise exception 'FALLO sin archivo'; exception when others then
+  if sqlerrm like 'FALLO%' then raise; end if; raise notice 'OK 6d: %', sqlerrm; end $$;
+do $$ begin perform cerrar_remito_entrega((select min(id) from remitos_entrega),'remitos/1/x.jpg'); raise exception 'FALLO anulado'; exception when others then
+  if sqlerrm like 'FALLO%' then raise; end if; raise notice 'OK 6e: %', sqlerrm; end $$;
+-- 6) Con el remito firmado: entrega lo listo (arnés), queda en compra el cabo
+do $$ declare e text; begin e := cerrar_remito_entrega((select max(id) from remitos_entrega),'remitos/1/REM-0002.jpg'); if e<>'en_compra' then raise exception 'FALLO %',e; end if;
+  if (select entrega_id from remitos_entrega where numero='REM-0002') is null then raise exception 'FALLO entrega_id'; end if;
+  raise notice 'OK 6: entrega parcial con remito, sigue %', e; end $$;
+do $$ begin perform cerrar_remito_entrega((select max(id) from remitos_entrega),'remitos/1/otra.jpg'); raise exception 'FALLO doble'; exception when others then
+  if sqlerrm like 'FALLO%' then raise; end if; raise notice 'OK 6f: %', sqlerrm; end $$;
 do $$ declare e text; begin e := registrar_llegada_compra((select id from solicitud_items where descripcion='Cabo de vida doble')); if e<>'lista_para_retirar' then raise exception 'FALLO %',e; end if; raise notice 'OK 7: llegó la compra → %', e; end $$;
-do $$ declare e text; begin e := registrar_entrega(1,'Ramiro Godoy'); if e<>'entregada' then raise exception 'FALLO %',e; end if; raise notice 'OK 8: %', e; end $$;
+do $$ declare e text; r bigint; begin r := generar_remito_entrega(1,'Ramiro Godoy'); e := cerrar_remito_entrega(r,'remitos/1/REM-0003.jpg'); if e<>'entregada' then raise exception 'FALLO %',e; end if; raise notice 'OK 8: %', e; end $$;
+-- 8b) Un aprobador sin rol de depósito no genera remitos
+select pg_temp.como('marcelo@x.com');
+do $$ begin perform generar_remito_entrega(1,'X'); raise exception 'FALLO'; exception when others then
+  if sqlerrm like 'FALLO%' then raise; end if; raise notice 'OK 8b: %', sqlerrm; end $$;
 -- 9) Alexis rechaza la 2
 select pg_temp.como('alexis@x.com');
 select rechazar_solicitud(2,'Va a service');

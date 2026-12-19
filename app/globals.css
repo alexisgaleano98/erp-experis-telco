@@ -373,3 +373,39 @@ a.et-bell__title:hover { text-decoration: underline; }
 .tq-ayuda { margin-top: 18px; font-size: 14px; color: var(--ink-on-nav-muted); }
 .tq-ayuda summary { cursor: pointer; font-weight: 600; color: var(--brand-lavender); }
 .tq-ayuda p { margin: 10px 0 0 !important; font-size: 14px !important; }
+
+/* Remito de entrega (pantalla e impresión) */
+.rm-pagina { min-height: 100vh; background: var(--surface-sunken, #f1f0f8); padding: 20px; box-sizing: border-box; }
+.rm-barra { max-width: 800px; margin: 0 auto 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.rm-aviso { max-width: 800px; margin: 0 auto 12px; padding: 10px 14px; border-radius: 10px; background: var(--status-crit-bg); color: var(--status-crit); font-size: 14px; }
+.rm-aviso--ok { background: var(--status-ok-bg); color: var(--status-ok); }
+.rm-hoja { position: relative; max-width: 800px; margin: 0 auto; background: #fff; color: #11102a; padding: 40px 44px; box-sizing: border-box; border-radius: 6px; box-shadow: 0 4px 18px rgba(17,16,42,.12); font-size: 13px; }
+.rm-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; border-bottom: 2px solid #11102a; padding-bottom: 16px; }
+.rm-logo { width: 200px; height: auto; filter: brightness(0); }
+.rm-titulo { text-align: right; }
+.rm-tipo { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #5f5f71; }
+.rm-num { font: 800 26px ui-monospace, SFMono-Regular, Menlo, monospace; margin-top: 4px; }
+.rm-fecha { font-size: 14px; font-weight: 600; }
+.rm-anulado { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%) rotate(-18deg); font: 900 90px system-ui; color: rgba(200, 30, 30, .18); pointer-events: none; }
+.rm-datos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 24px; margin: 18px 0; }
+.rm-datos div { display: flex; flex-direction: column; border-bottom: 1px solid #e3e1f0; padding-bottom: 6px; }
+.rm-datos span, .rm-obs span { font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #5f5f71; }
+.rm-datos b { font-size: 14px; font-weight: 600; }
+.rm-tabla { width: 100%; border-collapse: collapse; margin-top: 6px; }
+.rm-tabla th { text-align: left; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: #5f5f71; border-bottom: 1.5px solid #11102a; padding: 8px 6px; }
+.rm-tabla td { border-bottom: 1px solid #e3e1f0; padding: 10px 6px; font-size: 14px; }
+.rm-obs { margin-top: 16px; }
+.rm-obs div { min-height: 44px; border: 1px solid #d5d3e6; border-radius: 4px; padding: 8px; margin-top: 4px; font-size: 13px; }
+.rm-texto { margin: 18px 0 0; font-size: 13px; }
+.rm-firmas { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 70px; }
+.rm-firmas div { display: flex; flex-direction: column; gap: 3px; }
+.rm-linea { border-top: 1.5px solid #11102a; margin-bottom: 6px; }
+.rm-firmas span { font-size: 11px; color: #5f5f71; }
+.rm-pie { margin-top: 36px; font-size: 10px; color: #8a8a9a; }
+@media print {
+  @page { size: A4; margin: 14mm; }
+  .no-print { display: none !important; }
+  .rm-pagina { background: #fff; padding: 0; min-height: 0; }
+  .rm-hoja { box-shadow: none; padding: 0; max-width: none; border-radius: 0; }
+  .rm-logo, .rm-anulado { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
