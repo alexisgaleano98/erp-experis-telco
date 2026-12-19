@@ -409,3 +409,7 @@ a.et-bell__title:hover { text-decoration: underline; }
   .rm-hoja { box-shadow: none; padding: 0; max-width: none; border-radius: 0; }
   .rm-logo, .rm-anulado { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+.veh-sug { position: absolute; z-index: 30; left: 8px; top: 44px; width: 280px; list-style: none; margin: 0; padding: 4px; background: var(--surface-card); border: 1px solid var(--border-strong); border-radius: 10px; box-shadow: 0 8px 22px rgba(17,16,42,.16); }
+.veh-sug button { all: unset; box-sizing: border-box; display: flex; flex-direction: column; width: 100%; padding: 7px 8px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.veh-sug button:hover { background: var(--surface-sunken); }
+.veh-sug button span { font-size: 11.5px; color: var(--ink-muted); }

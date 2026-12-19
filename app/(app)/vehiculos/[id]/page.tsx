@@ -81,7 +81,7 @@ async function cambiarResponsable(form: FormData) {
   if (!v) volver('/vehiculos', { error: 'Ese vehículo ya no existe.' });
   const { data: p } = pid ? await sb.from('personal').select('nombre,cuadrilla_id').eq('id', pid).maybeSingle() : { data: null };
   if (pid && (!p || p.cuadrilla_id !== v!.cuadrilla_id)) volver(ruta, { error: 'Tiene que ser alguien de la cuadrilla que tiene el vehículo.' });
-  const { error } = await sb.from('vehiculos').update({ responsable_id: pid || null }).eq('id', vid);
+  const { error } = await sb.from('vehiculos').update({ responsable_id: pid || null, responsable_nombre: null }).eq('id', vid);
   if (error) volver(ruta, { error: errorTexto(error) });
   await sb.rpc('auditar', { p_accion: 'cambió responsable de vehículo', p_entidad: 'vehiculos', p_entidad_id: v!.patente, p_detalle: { responsable: p?.nombre ?? null } });
   volver(ruta, { ok: p ? `Ahora lo maneja ${p.nombre}.` : 'El vehículo quedó sin responsable.' });
@@ -97,7 +97,7 @@ async function cambiarActivo(form: FormData) {
   const sb = await supabaseServer();
   const { data: v } = await sb.from('vehiculos').select('patente').eq('id', vid).maybeSingle();
   if (!v) volver('/vehiculos', { error: 'Ese vehículo ya no existe.' });
-  const { error } = await sb.from('vehiculos').update(activo ? { activo: true, estado: 'operativo' } : { activo: false, cuadrilla_id: null, asignado_desde: null, responsable_id: null }).eq('id', vid);
+  const { error } = await sb.from('vehiculos').update(activo ? { activo: true, estado: 'operativo' } : { activo: false, cuadrilla_id: null, asignado_desde: null, responsable_id: null, responsable_nombre: null }).eq('id', vid);
   if (error) volver(ruta, { error: errorTexto(error) });
   await sb.rpc('auditar', { p_accion: activo ? 'reactivó vehículo' : 'devolvió vehículo', p_entidad: 'vehiculos', p_entidad_id: v!.patente, p_detalle: {} });
   volver(activo ? ruta : '/vehiculos', { ok: activo ? `${verPatente(v!.patente)} vuelve a estar en uso.` : `${verPatente(v!.patente)} quedó como devuelto a la rentadora.` });

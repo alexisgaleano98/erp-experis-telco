@@ -39,3 +39,23 @@ export function conLicenciaVigente(docs: DocEstado[]) {
   for (const d of docs) if (esLicencia(d.tipo) && (d.condicion === 'vigente' || d.condicion === 'por_vencer')) ok.add(d.personal_id);
   return ok;
 }
+
+export type PersonaVeh = { id: string; nombre: string; cargo: string; cuadrilla_id: number | null; licencia: boolean };
+
+/** "Godoy, Aníbal" → ["anibal","godoy"]: sin tildes, minúsculas, sin importar el orden. */
+export const palabras = (t: string) =>
+  t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9ñ ]/g, ' ').split(/\s+/).filter((w) => w.length > 1);
+
+/**
+ * Persona que coincide con lo escrito: todas las palabras escritas (al menos dos) están en su nombre,
+ * en cualquier orden, y es la única que cumple. "anibal godoy" → GODOY ANIBAL ALEJANDRO.
+ */
+export function coincidencia(texto: string, personas: PersonaVeh[]): PersonaVeh | null {
+  const t = palabras(texto);
+  if (t.length < 2) return null;
+  const exactas = personas.filter((p) => { const n = palabras(p.nombre); return n.length === t.length && t.every((w) => n.includes(w)); });
+  if (exactas.length === 1) return exactas[0];
+  const contienen = personas.filter((p) => { const n = palabras(p.nombre); return t.every((w) => n.includes(w)); });
+  return contienen.length === 1 ? contienen[0] : null;
+}
+
