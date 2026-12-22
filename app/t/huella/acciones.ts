@@ -48,7 +48,7 @@ export async function opcionesActivar() {
   if (!s || s.bloqueado) return { error: 'Tu sesión se cerró. Volvé a entrar a la app.' };
   const { rpID } = await sitio();
   const opciones = await generateRegistrationOptions({
-    rpName: 'Experis Telco',
+    rpName: 'Manpower IT',
     rpID,
     userName: s.tecnico.nombre,
     userDisplayName: s.tecnico.nombre,

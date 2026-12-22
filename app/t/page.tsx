@@ -30,7 +30,7 @@ async function salir() {
 }
 
 const Marca = () => (
-  <div className="tq-marca"><img src="/experis-x-white.png" alt="" width={28} height={28} /><span>Experis Telco</span></div>
+  <div className="tq-marca"><img src="/manpower-it-marca.png" alt="" width={38} height={22} /><span>Manpower IT</span></div>
 );
 
 const FormCodigo = () => (

@@ -18,8 +18,8 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
     <div style={{ minHeight: '100vh', display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', background: 'var(--surface-page)' }}>
       <div
         style={{
-          backgroundColor: '#4a62c0',
-          backgroundImage: 'linear-gradient(170deg, #4a4aa8 0%, #5a58c4 18%, #4d6dc8 45%, #3a80c2 75%, #3387c5 100%)',
+          backgroundColor: 'var(--brand-navy)',
+          backgroundImage: 'radial-gradient(120% 90% at 20% 0%, #24225a 0%, var(--brand-navy) 60%)',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
@@ -28,7 +28,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
           padding: 32,
         }}
       >
-        <img src="/logo-experis.svg" alt="Experis ManpowerGroup" style={{ width: 'min(380px, 70%)', height: 'auto', display: 'block' }} />
+        <img src="/manpower-it-blanco.png" alt="Manpower IT" style={{ width: 'min(300px, 60%)', height: 'auto', display: 'block' }} />
         <div
           style={{
             color: 'rgba(255,255,255,0.88)',

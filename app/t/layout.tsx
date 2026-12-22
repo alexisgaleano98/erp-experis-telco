@@ -2,10 +2,10 @@ import type { Metadata, Viewport } from 'next';
 import { RegistrarApp } from '@/components/RegistrarApp';
 
 export const metadata: Metadata = {
-  title: 'Experis Telco',
+  title: 'Manpower IT',
   description: 'App de técnicos',
   manifest: '/t/manifest.webmanifest',
-  appleWebApp: { capable: true, title: 'Experis Telco', statusBarStyle: 'black-translucent' },
+  appleWebApp: { capable: true, title: 'Manpower IT', statusBarStyle: 'black-translucent' },
   icons: { apple: '/apple-icon.png' },
 };
 

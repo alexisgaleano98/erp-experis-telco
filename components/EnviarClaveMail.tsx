@@ -7,13 +7,13 @@ import type { ClaveTemporal } from '@/lib/clave';
 export function EnviarClaveMail({ datos, urlLogin }: { datos: ClaveTemporal; urlLogin: string }) {
   const [copiado, setCopiado] = useState(false);
   const saludo = datos.nombre ? `Hola ${datos.nombre.split(' ')[0]}:` : 'Hola:';
-  const asunto = datos.reinicio ? 'ERP Experis Telco · tu contraseña nueva' : 'ERP Experis Telco · tu usuario';
+  const asunto = datos.reinicio ? 'ERP Manpower IT · tu contraseña nueva' : 'ERP Manpower IT · tu usuario';
   const cuerpo = [
     saludo,
     '',
     datos.reinicio
-      ? 'Te reinicié la contraseña del ERP Experis Telco.'
-      : 'Te creé un usuario en el ERP Experis Telco.',
+      ? 'Te reinicié la contraseña del ERP Manpower IT.'
+      : 'Te creé un usuario en el ERP Manpower IT.',
     '',
     `Entrá en: ${urlLogin}`,
     `Usuario: ${datos.email}`,

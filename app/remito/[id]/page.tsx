@@ -39,7 +39,7 @@ export default async function Remito({ params }: { params: Promise<{ id: string 
 
       <article className="rm-hoja">
         <header className="rm-head">
-          <img src="/logo-experis.svg" alt="Experis ManpowerGroup" className="rm-logo" />
+          <img src="/manpower-it.png" alt="Manpower IT" className="rm-logo" />
           <div className="rm-titulo">
             <div className="rm-tipo">Remito de entrega · EPP y herramientas</div>
             <div className="rm-num">{r.numero}</div>
@@ -79,10 +79,10 @@ export default async function Remito({ params }: { params: Promise<{ id: string 
           <div>
             <div className="rm-linea" />
             <b>Entrega: {creo?.nombre ?? creo?.email ?? 'Depósito'}</b>
-            <span>Firma · Depósito Experis Telco</span>
+            <span>Firma · Depósito Manpower IT</span>
           </div>
         </section>
-        <footer className="rm-pie">Generado en el ERP Experis Telco el {fechaHora(r.creado_en)}. Una vez firmado, se sube al ERP desde Depósito.</footer>
+        <footer className="rm-pie">Generado en el ERP Manpower IT el {fechaHora(r.creado_en)}. Una vez firmado, se sube al ERP desde Depósito.</footer>
       </article>
     </div>
   );

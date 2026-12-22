@@ -16,8 +16,8 @@ self.addEventListener('fetch', (e) => {
 // Avisos al celular (pedidos autorizados, rechazados, listos para retirar).
 self.addEventListener('push', (e) => {
   let d = {};
-  try { d = e.data ? e.data.json() : {}; } catch (_) { d = { titulo: 'Experis Telco', cuerpo: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(d.titulo || 'Experis Telco', {
+  try { d = e.data ? e.data.json() : {}; } catch (_) { d = { titulo: 'Manpower IT', cuerpo: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(d.titulo || 'Manpower IT', {
     body: d.cuerpo || '',
     icon: '/t-icon-192.png',
     badge: '/t-icon-192.png',

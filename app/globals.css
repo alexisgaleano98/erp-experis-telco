@@ -1,14 +1,14 @@
 @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap");
 
-/* ===== Tokens del sistema de diseño Experis Telco ===== */
-/* Experis Telco — generated from tokens.json (copia local del sistema de diseño) */
+/* ===== Tokens del sistema de diseño del ERP (Manpower IT) ===== */
+/* Tokens del ERP — generado desde tokens.json (copia local del sistema de diseño) */
 :root,[data-theme="light"]{--brand-navy:#11102a;--brand-indigo:#25226a;--brand-electric:#1000fe;--brand-lavender:#9f94fa;--surface-page:#f3f2fc;--surface-card:#fbfbfe;--surface-sunken:#e9e7f7;--surface-nav:#11102a;--surface-nav-active:#25226a;--ink:#11102a;--ink-muted:#5f5f71;--ink-on-nav:#f3f2fc;--ink-on-nav-muted:#adadb8;--accent:#1000fe;--accent-hover:#0c00c4;--accent-soft:#e6e4ff;--on-accent:#ffffff;--focus-ring:#1000fe;--border:#dddbef;--border-strong:#8e8ca8;--status-ok:#0b6b3a;--status-ok-bg:#e3f4ea;--status-warn:#8a4b00;--status-warn-bg:#fff0d9;--status-crit:#b4141f;--status-crit-bg:#fde6e7;--status-info:#1000fe;--status-info-bg:#e6e4ff;--status-neutral:#4a4a5e;--status-neutral-bg:#ecebf3;--chart-1:#1000fe;--chart-2:#b85a00;--chart-3:#7b70e8;--chart-4:#25226a;--chart-grid:#e9e7f7;--shadow-overlay:0 8px 24px rgba(17, 16, 42, 0.16);}
 [data-theme="dark"]{--surface-page:#0b0a1e;--surface-card:#17163a;--surface-sunken:#1e1c47;--surface-nav:#06051a;--surface-nav-active:#1e1c47;--ink:#f3f2fc;--ink-muted:#adadb8;--ink-on-nav-muted:#9c9bab;--accent:#a59bff;--accent-hover:#c1baff;--accent-soft:#221f5c;--on-accent:#11102a;--focus-ring:#c1baff;--border:#2c2a5c;--border-strong:#6d6b9c;--status-ok:#6fd39b;--status-ok-bg:#10301f;--status-warn:#f5b661;--status-warn-bg:#3a2608;--status-crit:#ff8a90;--status-crit-bg:#3d1014;--status-info:#b3abff;--status-info-bg:#221f5c;--status-neutral:#c3c2d3;--status-neutral-bg:#26254a;--chart-1:#a59bff;--chart-2:#f5a04a;--chart-3:#5d55c9;--chart-4:#e6e4ff;--chart-grid:#26254a;--shadow-overlay:0 8px 24px rgba(0, 0, 0, 0.5);}
 :root{--space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-6:24px;--space-8:32px;--space-12:48px;--radius-none:0px;--radius-sm:2px;--radius-md:4px;--radius-pill:999px;--rule-kpi:3px;--rule-hairline:1px;--font-sans:Inter, "Helvetica Neue", Arial, system-ui, sans-serif;--font-mono:"JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace;}
 
 /* ===== Componentes (sistema de diseño) ===== */
 
-/* Experis Telco — componentes de backoffice (ERP / WMS).
+/* Componentes de backoffice (ERP / WMS).
    Todo valor sale de tokens.css (var(--token)). Prefijo de clases: et- */
 
 .et-root, body { font-family: var(--font-sans); color: var(--ink); background: var(--surface-page); font-size: 14px; line-height: 20px; -webkit-font-smoothing: antialiased; }
@@ -128,7 +128,7 @@
 .et-shell { display: grid; grid-template-columns: 232px 1fr; min-height: 100%; }
 .et-nav { background: var(--surface-nav); color: var(--ink-on-nav); padding: var(--space-4) var(--space-3); display: flex; flex-direction: column; gap: var(--space-1); }
 .et-nav__brand { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-2) var(--space-4); font-weight: 600; font-size: 14px; }
-.et-nav__brand img { width: 24px; height: 24px; }
+.et-nav__brand img { width: auto; height: 18px; }
 .et-nav__section { font-size: 10px; line-height: 16px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-on-nav-muted); padding: var(--space-3) var(--space-2) var(--space-1); }
 .et-nav__item { display: flex; align-items: center; gap: var(--space-2); height: 34px; padding: 0 var(--space-2); color: var(--ink-on-nav-muted); text-decoration: none; font-size: 13px; font-weight: 500; border-radius: var(--radius-sm); }
 .et-nav__item svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.75; }
@@ -381,7 +381,7 @@ a.et-bell__title:hover { text-decoration: underline; }
 .rm-aviso--ok { background: var(--status-ok-bg); color: var(--status-ok); }
 .rm-hoja { position: relative; max-width: 800px; margin: 0 auto; background: #fff; color: #11102a; padding: 40px 44px; box-sizing: border-box; border-radius: 6px; box-shadow: 0 4px 18px rgba(17,16,42,.12); font-size: 13px; }
 .rm-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; border-bottom: 2px solid #11102a; padding-bottom: 16px; }
-.rm-logo { width: 200px; height: auto; filter: brightness(0); }
+.rm-logo { width: 130px; height: auto; }
 .rm-titulo { text-align: right; }
 .rm-tipo { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #5f5f71; }
 .rm-num { font: 800 26px ui-monospace, SFMono-Regular, Menlo, monospace; margin-top: 4px; }
@@ -429,3 +429,4 @@ a.et-bell__title:hover { text-decoration: underline; }
 
 /* App de técnicos: avisos */
 .tq-app > .tq-avisos { margin: 14px 14px 0; border-color: var(--brand-lavender); }
+.tq-marca img { width: auto; height: 22px; }

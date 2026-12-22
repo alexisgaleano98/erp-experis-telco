@@ -17,7 +17,7 @@ export async function procesarMensaje(telefono: string, entrada: Entrada) {
     .maybeSingle();
 
   if (!p) {
-    await enviar(telefono, { tipo: 'texto', texto: 'Hola. Este número no está registrado en el sistema de Experis Telco. Pedile a tu supervisor que lo cargue.' });
+    await enviar(telefono, { tipo: 'texto', texto: 'Hola. Este número no está registrado en el sistema de Manpower IT. Pedile a tu supervisor que lo cargue.' });
     return;
   }
 

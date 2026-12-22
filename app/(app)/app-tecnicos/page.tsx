@@ -66,7 +66,7 @@ export default async function AppTecnicos({ searchParams }: { searchParams: Prom
   const nuevo = q.persona && q.codigo ? personas.find((p) => p.id === q.persona) : undefined;
   const linkNuevo = nuevo ? `${base}/t/v/${q.codigo}` : '';
   const qr = nuevo ? await QRCode.toString(linkNuevo, { type: 'svg', margin: 1, width: 180, color: { dark: '#11102a', light: '#ffffff' } }) : '';
-  const mensaje = nuevo ? `Hola ${nuevo.nombre}! Este es tu acceso a la app Experis Telco: ${linkNuevo}\nSi te pide código: ${verCodigo(q.codigo!)}\nVence en ${DIAS_CODIGO} días.` : '';
+  const mensaje = nuevo ? `Hola ${nuevo.nombre}! Este es tu acceso a la app Manpower IT: ${linkNuevo}\nSi te pide código: ${verCodigo(q.codigo!)}\nVence en ${DIAS_CODIGO} días.` : '';
 
   return (
     <>

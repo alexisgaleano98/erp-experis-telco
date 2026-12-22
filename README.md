@@ -1,8 +1,8 @@
-# ERP Experis Telco · Fase 1
+# ERP Manpower IT (unidad Telco) · Fase 1
 
 Gestión del proyecto Huawei AMBA: **solicitudes de EPP y herramientas por WhatsApp**, **documentación y vencimientos del personal**, y **usuarios y permisos**.
 
-- App web: Next.js 15 (carpeta `app/`), con el sistema de diseño Experis Telco (`app/globals.css`).
+- App web: Next.js 15 (carpeta `app/`), con el sistema de diseño del ERP (`app/globals.css`).
 - Base de datos, login y archivos: Supabase (`supabase/migrations/`).
 - Bot de WhatsApp: `app/api/whatsapp` (webhook) + `lib/whatsapp/` (conversación).
 - Avisos de vencimiento: `app/api/cron/vencimientos`, todos los días 8:00 (Argentina) vía Vercel Cron.

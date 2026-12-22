@@ -41,7 +41,7 @@ export default function Nav({ nombre, rol, pendientes, renovaciones, esAdmin, pu
   ];
   return (
     <nav className="et-nav">
-      <div className="et-nav__brand"><img src="/experis-x-white.png" alt="" width={24} height={24} />Experis Telco<Campana items={notificaciones} /></div>
+      <div className="et-nav__brand"><img src="/manpower-it-marca.png" alt="" width={31} height={18} />Manpower IT<Campana items={notificaciones} /></div>
       {secciones.map((s) => (
         <div key={s.titulo} style={{ display: 'contents' }}>
           <div className="et-nav__section">{s.titulo}</div>

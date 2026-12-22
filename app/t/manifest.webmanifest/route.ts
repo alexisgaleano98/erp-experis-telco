@@ -4,8 +4,8 @@ export const dynamic = 'force-static';
 export function GET() {
   return Response.json(
     {
-      name: 'Experis Telco',
-      short_name: 'Experis Telco',
+      name: 'Manpower IT',
+      short_name: 'Manpower IT',
       description: 'App de técnicos: vehículo, documentos y pedidos de EPP.',
       id: '/t',
       start_url: '/t',
