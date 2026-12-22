@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   description: 'App de técnicos',
   manifest: '/t/manifest.webmanifest',
   appleWebApp: { capable: true, title: 'Manpower IT', statusBarStyle: 'black-translucent' },
-  icons: { apple: '/apple-icon.png' },
+  icons: { apple: '/apple-icon.png?v=mpit' },
 };
 
 export const viewport: Viewport = { themeColor: '#11102a', width: 'device-width', initialScale: 1, viewportFit: 'cover' };

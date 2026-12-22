@@ -19,8 +19,8 @@ self.addEventListener('push', (e) => {
   try { d = e.data ? e.data.json() : {}; } catch (_) { d = { titulo: 'Manpower IT', cuerpo: e.data ? e.data.text() : '' }; }
   e.waitUntil(self.registration.showNotification(d.titulo || 'Manpower IT', {
     body: d.cuerpo || '',
-    icon: '/t-icon-192.png',
-    badge: '/t-icon-192.png',
+    icon: '/mpit-icon-192.png',
+    badge: '/mpit-icon-192.png',
     tag: d.tag || undefined,
     renotify: !!d.tag,
     data: { url: d.url || '/t' },

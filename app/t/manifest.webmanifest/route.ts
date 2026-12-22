@@ -16,9 +16,9 @@ export function GET() {
       theme_color: '#11102a',
       lang: 'es-AR',
       icons: [
-        { src: '/t-icon-192.png', sizes: '192x192', type: 'image/png' },
-        { src: '/t-icon-512.png', sizes: '512x512', type: 'image/png' },
-        { src: '/t-icon-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        { src: '/mpit-icon-192.png', sizes: '192x192', type: 'image/png' },
+        { src: '/mpit-icon-512.png', sizes: '512x512', type: 'image/png' },
+        { src: '/mpit-icon-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
       ],
     },
     { headers: { 'Content-Type': 'application/manifest+json' } },
